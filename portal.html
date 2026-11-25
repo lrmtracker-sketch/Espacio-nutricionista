@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7922f">
+  <title>Espacio Nutricionista · Gestión</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #fff;
+      --cream: #fff6ec;
+      --peach: #ffe9d3;
+      --orange: #f7922f;
+      --orange-deep: #b85a10;
+      --rose: #e0489b;
+      --pink-soft: #ffe3f1;
+      --ink: #33241a;
+      --muted: #7a6656;
+      --line: #f2d9c2;
+      --green: #28775e;
+      --green-soft: #e4f3ec;
+      --red: #a53d40;
+      --red-soft: #ffeded;
+      --display: "Bodoni Moda", Georgia, serif;
+      --body: "Montserrat", "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #fffaf5; font: 14px/1.55 var(--body); }
+    button, input, select, textarea { font: inherit; }
+    button, a, select { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
+    .login-screen { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(ellipse at 85% 15%, #ffe9d3 0, transparent 34%), #fffaf5; }
+    .login-card { width: min(100%, 440px); background: #fff; border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 18px 55px #53361c12; padding: clamp(24px, 6vw, 40px); }
+    .brand-mark { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 17px; color: white; background: var(--orange); font: 600 26px var(--display); }
+    .login-card h1 { margin: 18px 0 4px; font: 500 36px/1.05 var(--display); }
+    .subtitle { color: var(--muted); margin: 0 0 26px; }
+    .demo-hint { border-radius: 12px; padding: 12px 14px; margin-top: 18px; background: var(--cream); color: var(--muted); font-size: 12px; }
+    .demo-hint strong { color: var(--orange-deep); }
+    .privacy-note { margin: 18px 0 0; color: var(--muted); font-size: 11px; }
+    .app { display: none; min-height: 100vh; }
+    .app-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar { display: flex; flex-direction: column; padding: 24px 16px; background: var(--orange); color: #fff; }
+    .sidebar-brand { display: flex; align-items: center; gap: 12px; padding: 0 10px 24px; border-bottom: 1px solid #ffffff50; }
+    .sidebar-brand .brand-mark { width: 42px; height: 42px; color: var(--orange-deep); background: #fff; }
+    .sidebar-brand strong { display: block; font: 500 20px/1.05 var(--display); }
+    .sidebar-brand small { display: block; font-size: 10px; opacity: .9; margin-top: 4px; letter-spacing: .06em; }
+    .nav-label { padding: 22px 10px 8px; text-transform: uppercase; letter-spacing: .14em; font-size: 10px; font-weight: 700; opacity: .8; }
+    .nav-list { display: grid; gap: 5px; }
+    .nav-button { border: 0; border-radius: 10px; min-height: 43px; padding: 10px 12px; color: #fff; text-align: left; background: transparent; cursor: pointer; font-weight: 600; }
+    .nav-button:hover, .nav-button.active { background: #ffffff2b; }
+    .sidebar-foot { margin-top: auto; padding: 16px 10px 0; border-top: 1px solid #ffffff50; }
+    .sidebar-foot p { margin: 0 0 10px; font-size: 11px; opacity: .9; }
+    .logout { border: 1px solid #ffffff90; color: #fff; padding: 8px 12px; border-radius: 999px; background: transparent; cursor: pointer; }
+    .workspace { min-width: 0; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px clamp(18px, 4vw, 42px); background: #fff; border-bottom: 1px solid var(--line); }
+    .topbar p { margin: 0; color: var(--muted); font-size: 12px; }
+    .topbar strong { font-size: 13px; }
+    .content { width: min(1160px, 100%); margin: 0 auto; padding: 32px clamp(18px, 4vw, 42px) 60px; }
+    .page-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
+    .eyebrow { color: var(--orange-deep); font-weight: 700; font-size: 10px; letter-spacing: .17em; text-transform: uppercase; }
+    h2 { margin: 4px 0 4px; font: 500 clamp(30px, 4vw, 42px)/1.08 var(--display); }
+    h3 { margin: 0 0 12px; font: 500 23px/1.15 var(--display); }
+    .page-heading p, .muted { color: var(--muted); }
+    .page-heading p { margin: 0; }
+    .grid { display: grid; gap: 16px; }
+    .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 20px; }
+    .stat, .card, .form-card { background: #fff; border: 1px solid var(--line); border-radius: 15px; padding: 19px; }
+    .stat { width: 100%; color: inherit; text-align: left; font: inherit; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+    .stat:hover { transform: translateY(-2px); border-color: var(--orange); box-shadow: 0 8px 20px #53361c12; }
+    .stat:active { transform: translateY(0); }
+    .stat span { display: block; color: var(--muted); font-size: 12px; }
+    .stat strong { display: block; margin-top: 5px; font: 500 32px/1 var(--display); }
+    .two-col { grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr); align-items: start; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .toolbar input { min-width: 220px; flex: 1; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 1px solid var(--orange); border-radius: 999px; padding: 9px 16px; background: #fff; color: var(--orange-deep); font-weight: 700; cursor: pointer; text-decoration: none; }
+    .btn:hover { background: var(--cream); }
+    .btn.solid { color: #fff; background: var(--orange); }
+    .btn.solid:hover { background: var(--orange-deep); }
+    .btn.subtle { border-color: var(--line); color: var(--muted); }
+    .btn.danger { border-color: #efcaca; color: var(--red); }
+    .field { display: grid; gap: 6px; min-width: 0; }
+    .field label { color: var(--ink); font-size: 11px; font-weight: 700; }
+    .field small { color: var(--muted); font-size: 10px; }
+    input, select, textarea { width: 100%; min-height: 42px; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; background: #fff; color: var(--ink); }
+    textarea { min-height: 84px; resize: vertical; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    .field.full { grid-column: 1 / -1; }
+    .form-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
+    .form-card { margin-bottom: 18px; }
+    .form-card summary { cursor: pointer; color: var(--orange-deep); font-weight: 700; }
+    .form-card[open] summary { margin-bottom: 16px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th { padding: 10px 9px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; letter-spacing: .07em; text-transform: uppercase; }
+    td { padding: 12px 9px; border-bottom: 1px solid #f7ede4; vertical-align: top; }
+    td small { display: block; color: var(--muted); margin-top: 3px; }
+    .text-button { padding: 0; border: 0; color: var(--orange-deep); background: none; font-weight: 700; cursor: pointer; text-align: left; }
+    .pill { display: inline-flex; border-radius: 999px; padding: 4px 9px; background: var(--peach); color: var(--orange-deep); font-size: 10px; font-weight: 700; white-space: nowrap; }
+    .pill.done { color: var(--green); background: var(--green-soft); }
+    .pill.pending { color: #8a5a00; background: #fff2cc; }
+    .pill.reschedule { color: var(--red); background: var(--red-soft); }
+    .empty { color: var(--muted); text-align: center; padding: 28px 14px; }
+    .stack { display: grid; gap: 12px; }
+    .item-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+    .item-card h4 { margin: 0 0 5px; font-size: 14px; }
+    .item-card p { margin: 0; color: var(--muted); font-size: 12px; white-space: pre-line; }
+    .item-card .item-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .note { border-radius: 12px; padding: 14px 16px; background: var(--cream); color: var(--muted); font-size: 12px; }
+    .notice { position: fixed; right: 18px; bottom: 18px; z-index: 4; max-width: min(420px, calc(100vw - 36px)); padding: 12px 16px; border-radius: 12px; color: #fff; background: var(--green); box-shadow: 0 6px 22px #0002; }
+    .notice.error { background: var(--red); }
+    @media (max-width: 900px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { padding: 12px 16px; }
+      .sidebar-brand { padding: 0 2px 10px; border: 0; }
+      .sidebar-brand .brand-mark { width: 36px; height: 36px; border-radius: 12px; }
+      .sidebar-brand strong { font-size: 18px; }
+      .nav-label, .sidebar-foot { display: none; }
+      .nav-list { display: flex; overflow-x: auto; gap: 6px; padding-top: 10px; }
+      .nav-button { flex: 0 0 auto; min-height: 38px; padding: 8px 10px; font-size: 12px; }
+    }
+    @media (max-width: 680px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .content { padding-top: 24px; }
+      .topbar { padding-block: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <section class="login-screen" id="loginScreen">
+    <div class="login-card">
+      <div class="brand-mark" aria-hidden="true">E</div>
+      <p class="eyebrow" style="margin:22px 0 0">Espacio de trabajo</p>
+      <h1>Espacio Nutricionista</h1>
+      <p class="subtitle">Un lugar para organizar pacientes, planes y seguimiento.</p>
+      <form id="loginForm">
+        <div class="field" style="margin-bottom:13px">
+          <label for="loginEmail">Correo electrónico</label>
+          <input id="loginEmail" type="email" autocomplete="username" value="nutri@espacio.com" required>
+        </div>
+        <div class="field">
+          <label for="loginPassword">Contraseña de demo</label>
+          <input id="loginPassword" type="password" autocomplete="current-password" value="demo1234" required>
+        </div>
+        <button class="btn solid" type="submit" style="width:100%;margin-top:19px">Entrar al espacio</button>
+      </form>
+      <div class="demo-hint"><strong>Acceso de demostración</strong><br>nutri@espacio.com · demo1234</div>
+      <p class="privacy-note">Prototipo local: no es un sistema de autenticación ni una historia clínica segura. Usa solo datos ficticios; no ingreses información real de pacientes.</p>
+    </div>
+  </section>
+
+  <div class="app" id="app">
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-brand">
+          <div class="brand-mark" aria-hidden="true">E</div>
+          <div><strong>Espacio Nutricionista</strong><small>GESTIÓN DE CONSULTA · DEMO</small></div>
+        </div>
+        <div class="nav-label">Consultorio</div>
+        <nav class="nav-list" aria-label="Navegación principal">
+          <button class="nav-button active" data-view="inicio">Resumen</button>
+          <button class="nav-button" data-view="pacientes">Pacientes</button>
+          <button class="nav-button" data-view="recetas">Recetas</button>
+          <button class="nav-button" data-view="ejercicios">Ejercicios</button>
+          <button class="nav-button" data-view="planes">Planes diarios</button>
+          <button class="nav-button" data-view="seguimiento">Seguimiento</button>
+        </nav>
+        <div class="sidebar-foot">
+          <p>Sesión de demostración · datos en este navegador</p>
+          <button class="logout" id="logoutButton" type="button">Cerrar sesión</button>
+        </div>
+      </aside>
+      <div class="workspace">
+        <header class="topbar">
+          <p id="todayLabel"></p>
+          <strong>Lic. Marialbe Mayor · Nutricionista-Dietista</strong>
+        </header>
+        <main class="content" id="content"></main>
+      </div>
+    </div>
+  </div>
+  <div id="noticeRoot" aria-live="polite"></div>
+  <script>
+    const STORAGE_KEY = "espacio-nutricionista-demo-v1";
+    const STATUSES = ["Pendiente", "Realizada", "Reprogramar"];
+    const today = new Date();
+    const dateAfter = days => {
+      const date = new Date();
+      date.setDate(date.getDate() + days);
+      return date.toISOString().slice(0, 10);
+    };
+    const seed = {
+      patients: [{
+        id: "p-demo",
+        name: "Paciente de ejemplo",
+        birthDate: "1992-06-14",
+        email: "ejemplo@correo.test",
+        schedule: "Trabajo de 9:00 a 17:00; suele cenar temprano.",
+        conditions: "Sin datos clínicos reales (registro ficticio).",
+        familyHistory: "Pendiente de conversar.",
+        surgeries: "Ninguna indicada.",
+        childrenBirths: "No aplica / por conversar.",
+        eatingMode: "Realiza tres comidas la mayoría de los días.",
+        dislikes: "Ejemplo: aceitunas.",
+        allergies: "Por confirmar.",
+        createdAt: new Date().toISOString()
+      }],
+      recipes: [
+        { id: "r-demo-1", name: "Avena con fruta", category: "Desayuno", ingredients: "Avena, leche o bebida elegida, fruta de temporada.", instructions: "Cocinar la avena y servir con fruta. Ajustar ingredientes y porciones según indicación profesional." },
+        { id: "r-demo-2", name: "Ensalada de legumbres", category: "Almuerzo", ingredients: "Legumbres cocidas, tomate, pepino, hojas verdes y aderezo al gusto.", instructions: "Mezclar los ingredientes y refrigerar hasta servir. Revisar tolerancias individuales." }
+      ],
+      exercises: [
+        { id: "e-demo-1", name: "Caminata", frequency: "Según tolerancia y recomendación profesional.", notes: "Ejemplo de actividad; adaptar a la condición y preferencias de cada persona." }
+      ],
+      plans: [],
+      followups: [{ id: "f-demo-1", patientId: "p-demo", date: dateAfter(3), topic: "Cita de seguimiento inicial", notes: "Ejemplo de seguimiento ficticio.", status: "Pendiente" }]
+    };
+    const clone = value => JSON.parse(JSON.stringify(value));
+    const saved = localStorage.getItem(STORAGE_KEY);
+    const data = saved ? JSON.parse(saved) : clone(seed);
+    if (!saved) localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+    const loginScreen = document.getElementById("loginScreen");
+    const app = document.getElementById("app");
+    const content = document.getElementById("content");
+    let activeView = "inicio";
+    let selectedPatientId = "";
+    let noticeTimer;
+
+    function esc(value) {
+      return String(value == null ? "" : value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[char]);
+    }
+    function persist() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+    function flash(message, error) {
+      const root = document.getElementById("noticeRoot");
+      root.innerHTML = `<div class="notice${error ? " error" : ""}">${esc(message)}</div>`;
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => { root.innerHTML = ""; }, 3200);
+    }
+    function patientName(id) {
+      const patient = data.patients.find(item => item.id === id);
+      return patient ? patient.name : "Paciente eliminado";
+    }
+    function formatDate(value) {
+      if (!value) return "Sin fecha";
+      const parsed = new Date(value + "T12:00:00");
+      return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
+    }
+    function heading(kicker, title, description, extra = "") {
+      return `<div class="page-heading"><div><div class="eyebrow">${esc(kicker)}</div><h2>${esc(title)}</h2><p>${esc(description)}</p></div>${extra}</div>`;
+    }
+    function empty(message) { return `<div class="empty">${esc(message)}</div>`; }
+    function patientOptions(selected = "") {
+      return `<option value="">Selecciona un paciente</option>` + data.patients.map(p =>
+        `<option value="${esc(p.id)}"${p.id === selected ? " selected" : ""}>${esc(p.name)}</option>`
+      ).join("");
+    }
+    function navTo(view) {
+      activeView = view;
+      document.querySelectorAll(".nav-button").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+      draw();
+    }
+    function draw() {
+      const views = { inicio: dashboard, pacientes: patientsPage, recetas: recipesPage, ejercicios: exercisesPage, planes: plansPage, seguimiento: followupsPage };
+      content.innerHTML = (views[activeView] || dashboard)();
+    }
+    function dashboard() {
+      const next = [...data.followups].filter(item => item.status !== "Realizada").sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
+      const counts = [
+        ["Pacientes", data.patients.length, "pacientes"],
+        ["Recetas", data.recipes.length, "recetas"],
+        ["Ejercicios", data.exercises.length, "ejercicios"],
+        ["Seguimientos pendientes", data.followups.filter(item => item.status === "Pendiente").length, "seguimiento"]
+      ];
+      return `${heading("Resumen de consulta", "Tu espacio de trabajo", "Organiza la información y el seguimiento de tus pacientes.")}<div class="grid stats">${counts.map(([label, count, view]) => `<button class="stat" type="button" data-view="${view}" aria-label="${esc(label)}: ${count}. Abrir sección"><span>${esc(label)}</span><strong>${count}</strong></button>`).join("")}</div><div class="grid two-col"><section class="card"><h3>Próximos seguimientos</h3>${next.length ? `<div class="stack">${next.map(item => `<div class="item-card"><div class="item-meta"><strong>${esc(patientName(item.patientId))}</strong><span class="pill ${statusClass(item.status)}">${esc(item.status)}</span></div><p>${esc(formatDate(item.date))} · ${esc(item.topic)}</p></div>`).join("")}</div>` : empty("No hay seguimientos próximos.")}</section><section class="card"><h3>Accesos rápidos</h3><div class="stack"><button class="btn solid" data-view="pacientes">＋ Registrar paciente</button><button class="btn" data-view="recetas">＋ Añadir receta</button><button class="btn" data-view="seguimiento">＋ Programar seguimiento</button></div><p class="note" style="margin-top:16px">Este borrador guarda los datos solo en el almacenamiento local de este navegador. No lo uses para historias clínicas reales.</p></section></div>`;
+    }
+    function patientsPage() {
+      const selected = data.patients.find(item => item.id === selectedPatientId) || data.patients[0];
+      selectedPatientId = selected ? selected.id : "";
+      const search = document.getElementById("patientSearch")?.value?.trim().toLowerCase() || "";
+      const filtered = data.patients.filter(item => item.name.toLowerCase().includes(search) || item.email.toLowerCase().includes(search));
+      return `${heading("Fichas", "Pacientes", "Registra el primer contacto y consulta la ficha de cada paciente.", `<div class="toolbar"><input id="patientSearch" type="search" placeholder="Buscar por nombre o correo" value="${esc(search)}" aria-label="Buscar pacientes"></div>`)}<details class="form-card" id="patientFormDetails"><summary>＋ Agregar paciente</summary><form data-form="patient"><div class="form-grid">
+        <div class="field"><label for="patientName">Nombre y apellido *</label><input id="patientName" name="name" required></div>
+        <div class="field"><label for="patientBirth">Fecha de nacimiento *</label><input id="patientBirth" name="birthDate" type="date" required></div>
+        <div class="field"><label for="patientEmail">Correo electrónico</label><input id="patientEmail" name="email" type="email"></div>
+        <div class="field"><label for="patientSchedule">Horario diario</label><textarea id="patientSchedule" name="schedule" placeholder="Rutina, horarios de trabajo y comidas"></textarea></div>
+        <div class="field"><label for="patientConditions">Enfermedades / condiciones</label><textarea id="patientConditions" name="conditions" placeholder="Crónicas, autoinmunes o temporales"></textarea></div>
+        <div class="field"><label for="patientHistory">Antecedentes familiares</label><textarea id="patientHistory" name="familyHistory"></textarea></div>
+        <div class="field"><label for="patientSurgeries">Cirugías</label><textarea id="patientSurgeries" name="surgeries"></textarea></div>
+        <div class="field"><label for="patientBirths">Hijos y cómo fueron sus nacimientos</label><textarea id="patientBirths" name="childrenBirths"></textarea></div>
+        <div class="field"><label for="patientEating">Modo de comer / rutina alimentaria</label><textarea id="patientEating" name="eatingMode"></textarea></div>
+        <div class="field"><label for="patientDislikes">Alimentos que no le gustan</label><textarea id="patientDislikes" name="dislikes"></textarea></div>
+        <div class="field full"><label for="patientAllergies">Alergias o intolerancias</label><textarea id="patientAllergies" name="allergies"></textarea></div>
+      </div><div class="form-actions"><button class="btn solid" type="submit">Guardar paciente</button></div></form></details>
+      <div class="grid two-col"><section class="card"><h3>Listado</h3>${filtered.length ? `<div class="table-wrap"><table><thead><tr><th>Paciente</th><th>Fecha de nacimiento</th><th>Correo</th></tr></thead><tbody>${filtered.map(p => `<tr><td><button class="text-button" data-select-patient="${esc(p.id)}">${esc(p.name)}</button></td><td>${esc(formatDate(p.birthDate))}</td><td>${esc(p.email || "—")}</td></tr>`).join("")}</tbody></table></div>` : empty("No se encontraron pacientes.")}</section>${selected ? `<section class="card"><div class="item-meta"><h3 style="margin:0">${esc(selected.name)}</h3><button class="btn danger" data-delete-patient="${esc(selected.id)}" type="button">Eliminar</button></div><p class="muted">${esc(selected.email || "Sin correo")} · Nacimiento: ${esc(formatDate(selected.birthDate))}</p><div class="stack" style="margin-top:15px">${[
+        ["Horario diario", selected.schedule], ["Enfermedades / condiciones", selected.conditions], ["Antecedentes familiares", selected.familyHistory], ["Cirugías", selected.surgeries], ["Hijos y nacimientos", selected.childrenBirths], ["Modo de comer", selected.eatingMode], ["No le gusta", selected.dislikes], ["Alergias", selected.allergies]
+      ].map(([label, value]) => `<div class="item-card"><h4>${esc(label)}</h4><p>${esc(value || "Sin información registrada")}</p></div>`).join("")}</div></section>` : `<section class="card">${empty("Agrega un paciente para comenzar.")}</section>`}</div>`;
+    }
+    function statusClass(status) { return status === "Realizada" ? "done" : status === "Reprogramar" ? "reschedule" : "pending"; }
+    function recipesPage() {
+      return `${heading("Biblioteca", "Recetas", "Crea una biblioteca para seleccionar opciones al armar los planes diarios.")}<details class="form-card"><summary>＋ Agregar receta</summary><form data-form="recipe"><div class="form-grid"><div class="field"><label>Nombre de la receta *</label><input name="name" required></div><div class="field"><label>Categoría</label><input name="category" placeholder="Desayuno, almuerzo..."></div><div class="field full"><label>Ingredientes</label><textarea name="ingredients"></textarea></div><div class="field full"><label>Preparación / recomendaciones</label><textarea name="instructions"></textarea></div></div><div class="form-actions"><button class="btn solid">Guardar receta</button></div></form></details><div class="grid two-col"><section class="card"><h3>Recetas guardadas (${data.recipes.length})</h3>${data.recipes.length ? `<div class="stack">${data.recipes.map(r => `<article class="item-card"><div class="item-meta"><h4>${esc(r.name)}</h4><span class="pill">${esc(r.category || "Sin categoría")}</span></div><p><strong>Ingredientes:</strong> ${esc(r.ingredients || "Sin detalle")}</p><p style="margin-top:7px"><strong>Preparación:</strong> ${esc(r.instructions || "Sin detalle")}</p><div class="form-actions"><button class="btn danger" type="button" data-delete-recipe="${esc(r.id)}">Eliminar</button></div></article>`).join("")}</div>` : empty("Todavía no hay recetas.")}</section><aside class="note">Las recetas son herramientas de organización: la selección, las porciones y cualquier recomendación deben definirse de manera individual por la profesional.</aside></div>`;
+    }
+    function exercisesPage() {
+      return `${heading("Biblioteca", "Ejercicios y actividad", "Guarda ideas de actividad para tenerlas disponibles al elaborar un plan.")}<details class="form-card"><summary>＋ Agregar ejercicio / actividad</summary><form data-form="exercise"><div class="form-grid"><div class="field"><label>Nombre *</label><input name="name" required></div><div class="field"><label>Frecuencia o duración sugerida</label><input name="frequency"></div><div class="field full"><label>Notas / adaptación</label><textarea name="notes" placeholder="Consideraciones para revisar con la persona"></textarea></div></div><div class="form-actions"><button class="btn solid">Guardar ejercicio</button></div></form></details><section class="card"><h3>Actividades guardadas (${data.exercises.length})</h3>${data.exercises.length ? `<div class="stack">${data.exercises.map(e => `<article class="item-card"><div class="item-meta"><h4>${esc(e.name)}</h4><button class="btn danger" type="button" data-delete-exercise="${esc(e.id)}">Eliminar</button></div><p><strong>Frecuencia:</strong> ${esc(e.frequency || "Sin especificar")}</p><p style="margin-top:7px">${esc(e.notes || "Sin notas")}</p></article>`).join("")}</div>` : empty("Todavía no hay ejercicios.")}</section>`;
+    }
+    function plansPage() {
+      return `${heading("Personalización", "Planes diarios", "Combina recetas y actividades de tu biblioteca para cada paciente.")}${data.patients.length ? `<details class="form-card" open><summary>＋ Crear plan diario</summary><form data-form="plan"><div class="form-grid"><div class="field"><label>Paciente *</label><select name="patientId" required>${patientOptions(selectedPatientId)}</select></div><div class="field"><label>Fecha *</label><input name="date" type="date" value="${dateAfter(0)}" required></div><div class="field"><label>Recetas del día</label><select name="recipeIds" multiple size="4" aria-label="Selecciona recetas">${data.recipes.map(r => `<option value="${esc(r.id)}">${esc(r.name)}${r.category ? ` · ${esc(r.category)}` : ""}</option>`).join("")}</select><small>Puedes seleccionar varias (Ctrl o ⌘ + clic).</small></div><div class="field"><label>Actividad / ejercicio</label><select name="exerciseIds" multiple size="4" aria-label="Selecciona ejercicios">${data.exercises.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join("")}</select><small>Puedes seleccionar varias (Ctrl o ⌘ + clic).</small></div><div class="field full"><label>Notas para el plan</label><textarea name="notes" placeholder="Observaciones para esta fecha"></textarea></div></div><div class="form-actions"><button class="btn solid">Guardar plan</button></div></form></details>` : `<div class="note" style="margin-bottom:18px">Primero agrega un paciente para crearle un plan.</div>`}<section class="card"><h3>Planes creados (${data.plans.length})</h3>${data.plans.length ? `<div class="stack">${[...data.plans].sort((a,b) => b.date.localeCompare(a.date)).map(plan => `<article class="item-card"><div class="item-meta"><h4>${esc(patientName(plan.patientId))}</h4><span class="pill">${esc(formatDate(plan.date))}</span></div><p><strong>Recetas:</strong> ${esc(plan.recipeIds.map(id => data.recipes.find(r => r.id === id)?.name || "Receta eliminada").join(", ") || "Ninguna seleccionada")}</p><p style="margin-top:6px"><strong>Actividades:</strong> ${esc(plan.exerciseIds.map(id => data.exercises.find(e => e.id === id)?.name || "Actividad eliminada").join(", ") || "Ninguna seleccionada")}</p>${plan.notes ? `<p style="margin-top:6px">${esc(plan.notes)}</p>` : ""}<div class="form-actions"><button class="btn danger" type="button" data-delete-plan="${esc(plan.id)}">Eliminar plan</button></div></article>`).join("")}</div>` : empty("Todavía no hay planes.")}</section>`;
+    }
+    function followupsPage() {
+      const ordered = [...data.followups].sort((a, b) => a.date.localeCompare(b.date));
+      return `${heading("Citas y evolución", "Seguimiento", "Programa citas, deja notas de evolución y actualiza su estado.")}${data.patients.length ? `<details class="form-card"><summary>＋ Agregar cita / seguimiento</summary><form data-form="followup"><div class="form-grid"><div class="field"><label>Paciente *</label><select name="patientId" required>${patientOptions(selectedPatientId)}</select></div><div class="field"><label>Fecha *</label><input name="date" type="date" value="${dateAfter(0)}" required></div><div class="field"><label>Motivo o tema</label><input name="topic" placeholder="Ej. Control mensual"></div><div class="field"><label>Estado inicial</label><select name="status">${STATUSES.map(s => `<option>${s}</option>`).join("")}</select></div><div class="field full"><label>Notas de la cita / actualización</label><textarea name="notes" placeholder="Registrar observaciones de seguimiento"></textarea></div></div><div class="form-actions"><button class="btn solid">Guardar seguimiento</button></div></form></details>` : `<div class="note" style="margin-bottom:18px">Agrega primero un paciente para programar un seguimiento.</div>`}<section class="card"><h3>Historial de seguimiento (${ordered.length})</h3>${ordered.length ? `<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Paciente / tema</th><th>Notas</th><th>Estado</th><th></th></tr></thead><tbody>${ordered.map(item => `<tr><td>${esc(formatDate(item.date))}</td><td><strong>${esc(patientName(item.patientId))}</strong><small>${esc(item.topic || "Seguimiento")}</small></td><td>${esc(item.notes || "—")}</td><td><select aria-label="Actualizar estado" data-status-id="${esc(item.id)}">${STATUSES.map(status => `<option${item.status === status ? " selected" : ""}>${status}</option>`).join("")}</select></td><td><button class="btn danger" type="button" data-delete-followup="${esc(item.id)}">Eliminar</button></td></tr>`).join("")}</tbody></table></div>` : empty("Todavía no hay citas registradas.")}</section>`;
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+      const password = document.getElementById("loginPassword").value;
+      if (email !== "nutri@espacio.com" || password !== "demo1234") {
+        flash("Correo o contraseña de demo incorrectos.", true);
+        return;
+      }
+      loginScreen.style.display = "none";
+      app.style.display = "block";
+      document.getElementById("todayLabel").textContent = today.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      navTo("inicio");
+    });
+    document.getElementById("logoutButton").addEventListener("click", () => {
+      app.style.display = "none";
+      loginScreen.style.display = "grid";
+    });
+    document.addEventListener("click", event => {
+      const viewButton = event.target.closest("[data-view]");
+      if (viewButton) { navTo(viewButton.dataset.view); return; }
+      const selectButton = event.target.closest("[data-select-patient]");
+      if (selectButton) { selectedPatientId = selectButton.dataset.selectPatient; draw(); return; }
+      const deleteButton = event.target.closest("[data-delete-patient], [data-delete-recipe], [data-delete-exercise], [data-delete-plan], [data-delete-followup]");
+      if (!deleteButton) return;
+      if (!confirm("¿Quieres eliminar este registro? Esta acción no se puede deshacer.")) return;
+      if (deleteButton.dataset.deletePatient) {
+        const id = deleteButton.dataset.deletePatient;
+        data.patients = data.patients.filter(item => item.id !== id);
+        data.plans = data.plans.filter(item => item.patientId !== id);
+        data.followups = data.followups.filter(item => item.patientId !== id);
+        if (selectedPatientId === id) selectedPatientId = "";
+      } else if (deleteButton.dataset.deleteRecipe) {
+        const id = deleteButton.dataset.deleteRecipe;
+        data.recipes = data.recipes.filter(item => item.id !== id);
+        data.plans.forEach(plan => { plan.recipeIds = plan.recipeIds.filter(itemId => itemId !== id); });
+      } else if (deleteButton.dataset.deleteExercise) {
+        const id = deleteButton.dataset.deleteExercise;
+        data.exercises = data.exercises.filter(item => item.id !== id);
+        data.plans.forEach(plan => { plan.exerciseIds = plan.exerciseIds.filter(itemId => itemId !== id); });
+      } else if (deleteButton.dataset.deletePlan) data.plans = data.plans.filter(item => item.id !== deleteButton.dataset.deletePlan);
+      else if (deleteButton.dataset.deleteFollowup) data.followups = data.followups.filter(item => item.id !== deleteButton.dataset.deleteFollowup);
+      persist();
+      draw();
+      flash("Registro eliminado.");
+    });
+    document.addEventListener("change", event => {
+      if (event.target.id === "patientSearch") { draw(); document.getElementById("patientSearch")?.focus(); return; }
+      if (event.target.matches("[data-status-id]")) {
+        const record = data.followups.find(item => item.id === event.target.dataset.statusId);
+        if (record) { record.status = event.target.value; persist(); draw(); flash("Estado de seguimiento actualizado."); }
+      }
+    });
+    document.addEventListener("submit", event => {
+      const form = event.target.closest("form[data-form]");
+      if (!form) return;
+      event.preventDefault();
+      const values = new FormData(form);
+      const value = name => String(values.get(name) || "").trim();
+      const id = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      if (form.dataset.form === "patient") {
+        const patient = {
+          id: id(), name: value("name"), birthDate: value("birthDate"), email: value("email"),
+          schedule: value("schedule"), conditions: value("conditions"), familyHistory: value("familyHistory"),
+          surgeries: value("surgeries"), childrenBirths: value("childrenBirths"), eatingMode: value("eatingMode"),
+          dislikes: value("dislikes"), allergies: value("allergies"), createdAt: new Date().toISOString()
+        };
+        data.patients.push(patient);
+        selectedPatientId = patient.id;
+        activeView = "pacientes";
+      } else if (form.dataset.form === "recipe") {
+        data.recipes.push({ id: id(), name: value("name"), category: value("category"), ingredients: value("ingredients"), instructions: value("instructions") });
+        activeView = "recetas";
+      } else if (form.dataset.form === "exercise") {
+        data.exercises.push({ id: id(), name: value("name"), frequency: value("frequency"), notes: value("notes") });
+        activeView = "ejercicios";
+      } else if (form.dataset.form === "plan") {
+        data.plans.push({
+          id: id(), patientId: value("patientId"), date: value("date"),
+          recipeIds: values.getAll("recipeIds"), exerciseIds: values.getAll("exerciseIds"), notes: value("notes")
+        });
+        activeView = "planes";
+      } else if (form.dataset.form === "followup") {
+        data.followups.push({
+          id: id(), patientId: value("patientId"), date: value("date"), topic: value("topic"),
+          notes: value("notes"), status: value("status") || "Pendiente"
+        });
+        activeView = "seguimiento";
+      }
+      persist();
+      navTo(activeView);
+      flash("Cambios guardados en este navegador.");
+    });
+  </script>
+</body>
+</html>
