@@ -53,14 +53,23 @@ button { font: inherit; color: inherit; }
 .tab:hover { background: rgba(255,255,255,.2); }
 .tab.on { background: #fff; color: var(--orange-deep); }
 .staff-entry { flex: none; color: #fff; border: 1.5px solid rgba(255,255,255,.8); border-radius: 999px; padding: 8px 15px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.staff-entry-short { display: none; }
 .staff-entry:hover { background: #fff; color: var(--orange-deep); }
 .stripe { height: 6px; background: repeating-linear-gradient(90deg, var(--pink) 0 5px, transparent 5px 10px, var(--rose) 10px 15px, transparent 15px 20px); }
 @media (max-width: 860px) {
-  .tabs { margin-left: 0; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .top .wrap { gap: 8px 12px; }
+  .brand { order: 1; flex: 1; }
+  .tabs { order: 3; margin-left: 0; width: 100%; overflow-x: auto; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
   .tab { flex: 1 0 auto; justify-content: center; padding: 8px 12px; font-size: 12px; }
   .brand-name { font-size: 22px; }
-  .staff-entry { margin-left: auto; }
+  .staff-entry { order: 2; margin-left: 0; padding: 7px 11px; min-height: 36px; font-size: 11px; }
+}
+@media (max-width: 520px) {
+  .brand-name { font-size: 19px; }
+  .brand-sub { font-size: 9px; letter-spacing: .1em; }
+  .staff-entry-full { display: none; }
+  .staff-entry-short { display: inline; }
 }
 
 /* ---------- Comunes ---------- */
@@ -331,7 +340,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
       <a class="tab" href="#grounding">Grounding</a>
       <a class="tab" href="#contacto">Contacto</a>
     </nav>
-    <a class="staff-entry" href="portal.html">Acceso profesional&nbsp;↗</a>
+    <a class="staff-entry" href="portal.html"><span class="staff-entry-full">Acceso profesional&nbsp;↗</span><span class="staff-entry-short">Acceso&nbsp;↗</span></a>
   </div>
   <div class="stripe" aria-hidden="true"></div>
 </header>

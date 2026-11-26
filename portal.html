@@ -49,12 +49,14 @@
     .sidebar-brand strong { display: block; font: 500 20px/1.05 var(--display); }
     .sidebar-brand small { display: block; font-size: 10px; opacity: .9; margin-top: 4px; letter-spacing: .06em; }
     .nav-label { padding: 22px 10px 8px; text-transform: uppercase; letter-spacing: .14em; font-size: 10px; font-weight: 700; opacity: .8; }
+    .mobile-nav-toggle { display: none; }
     .nav-list { display: grid; gap: 5px; }
     .nav-button { border: 0; border-radius: 10px; min-height: 43px; padding: 10px 12px; color: #fff; text-align: left; background: transparent; cursor: pointer; font-weight: 600; }
     .nav-button:hover, .nav-button.active { background: #ffffff2b; }
     .sidebar-foot { margin-top: auto; padding: 16px 10px 0; border-top: 1px solid #ffffff50; }
     .sidebar-foot p { margin: 0 0 10px; font-size: 11px; opacity: .9; }
     .logout { border: 1px solid #ffffff90; color: #fff; padding: 8px 12px; border-radius: 999px; background: transparent; cursor: pointer; }
+    .logout-short { display: none; }
     .workspace { min-width: 0; }
     .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px clamp(18px, 4vw, 42px); background: #fff; border-bottom: 1px solid var(--line); }
     .topbar p { margin: 0; color: var(--muted); font-size: 12px; }
@@ -75,6 +77,29 @@
     .stat span { display: block; color: var(--muted); font-size: 12px; }
     .stat strong { display: block; margin-top: 5px; font: 500 32px/1 var(--display); }
     .two-col { grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr); align-items: start; }
+    .calendar-dashboard { grid-template-columns: minmax(0, 1.1fr) minmax(240px, .9fr); align-items: start; margin-bottom: 16px; }
+    .calendar-dashboard > * { min-width: 0; }
+    .calendar-month-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .calendar-heading { margin-bottom: 14px; }
+    .calendar-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+    .calendar-heading h3 { margin: 0; }
+    .calendar-month-controls strong { min-width: 130px; text-align: center; }
+    .calendar-arrow { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; color: var(--orange-deep); background: #fff; cursor: pointer; }
+    .calendar-arrow:hover, .calendar-day:hover:not(:disabled) { background: var(--cream); }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+    .calendar-weekday { padding: 5px 0; color: var(--muted); text-align: center; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .calendar-day { position: relative; display: grid; place-items: center; min-width: 0; min-height: 39px; padding: 4px; border: 1px solid transparent; border-radius: 10px; color: var(--ink); background: transparent; cursor: pointer; }
+    .calendar-day.outside { visibility: hidden; }
+    .calendar-day.today { border-color: var(--orange); }
+    .calendar-day.selected { color: #fff; background: var(--orange); font-weight: 700; }
+    .calendar-day-count { position: absolute; right: 3px; top: 1px; min-width: 15px; color: var(--orange-deep); font-size: 9px; font-weight: 700; }
+    .calendar-day.selected .calendar-day-count { color: #fff; }
+    .calendar-legend { margin: 12px 0 0; color: var(--muted); font-size: 11px; }
+    .agenda-section + .agenda-section { margin-top: 20px; padding-top: 17px; border-top: 1px solid var(--line); }
+    .agenda-section h4 { margin: 0 0 10px; font-size: 13px; }
+    .agenda-item { border: 1px solid var(--line); border-radius: 11px; padding: 11px 12px; }
+    .agenda-item + .agenda-item { margin-top: 8px; }
+    .agenda-item p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
     .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .toolbar input { min-width: 220px; flex: 1; }
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 1px solid var(--orange); border-radius: 999px; padding: 9px 16px; background: #fff; color: var(--orange-deep); font-weight: 700; cursor: pointer; text-decoration: none; }
@@ -99,6 +124,9 @@
     th { padding: 10px 9px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; letter-spacing: .07em; text-transform: uppercase; }
     td { padding: 12px 9px; border-bottom: 1px solid #f7ede4; vertical-align: top; }
     td small { display: block; color: var(--muted); margin-top: 3px; }
+    .patient-row { cursor: pointer; transition: background-color .15s ease; }
+    .patient-row:hover, .patient-row:focus-within { background: var(--cream); }
+    .patient-row .text-button { display: block; width: 100%; }
     .text-button { padding: 0; border: 0; color: var(--orange-deep); background: none; font-weight: 700; cursor: pointer; text-align: left; }
     .pill { display: inline-flex; border-radius: 999px; padding: 4px 9px; background: var(--peach); color: var(--orange-deep); font-size: 10px; font-weight: 700; white-space: nowrap; }
     .pill.done { color: var(--green); background: var(--green-soft); }
@@ -113,23 +141,42 @@
     .note { border-radius: 12px; padding: 14px 16px; background: var(--cream); color: var(--muted); font-size: 12px; }
     .notice { position: fixed; right: 18px; bottom: 18px; z-index: 4; max-width: min(420px, calc(100vw - 36px)); padding: 12px 16px; border-radius: 12px; color: #fff; background: var(--green); box-shadow: 0 6px 22px #0002; }
     .notice.error { background: var(--red); }
+    @media (max-width: 1100px) {
+      .calendar-heading { grid-template-columns: 1fr; }
+      .calendar-month-controls { width: 100%; }
+    }
     @media (max-width: 900px) {
       .app-shell { grid-template-columns: 1fr; }
-      .sidebar { padding: 12px 16px; }
-      .sidebar-brand { padding: 0 2px 10px; border: 0; }
+      .sidebar { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 10px 16px; }
+      .sidebar-brand { grid-column: 1; padding: 0 2px; border: 0; min-width: 0; }
       .sidebar-brand .brand-mark { width: 36px; height: 36px; border-radius: 12px; }
-      .sidebar-brand strong { font-size: 18px; }
-      .nav-label, .sidebar-foot { display: none; }
-      .nav-list { display: flex; overflow-x: auto; gap: 6px; padding-top: 10px; }
-      .nav-button { flex: 0 0 auto; min-height: 38px; padding: 8px 10px; font-size: 12px; }
+      .sidebar-brand strong { font-size: clamp(14px, 3.8vw, 18px); white-space: nowrap; }
+      .sidebar-brand small, .nav-label, .nav-list, .logout-full, .sidebar-foot p { display: none; }
+      .mobile-nav-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 7px 11px; border: 1px solid #ffffff90; border-radius: 9px; color: #fff; background: transparent; font-weight: 700; cursor: pointer; }
+      .sidebar.nav-open .nav-list { position: absolute; z-index: 5; top: calc(100% - 1px); right: 16px; display: grid; width: min(240px, calc(100vw - 32px)); padding: 8px; border: 1px solid #ffffff50; border-radius: 12px; background: var(--orange); box-shadow: 0 10px 24px #53361c2b; }
+      .sidebar-foot { grid-column: 3; margin: 0; padding: 0; border: 0; }
+      .logout { padding: 8px 10px; min-height: 38px; font-size: 12px; white-space: nowrap; }
+      .logout-short { display: inline; }
     }
     @media (max-width: 680px) {
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .two-col { grid-template-columns: 1fr; }
+      .two-col > * { min-width: 0; }
+      .calendar-dashboard { grid-template-columns: 1fr; }
       .form-grid { grid-template-columns: 1fr; }
       .field.full { grid-column: auto; }
       .content { padding-top: 24px; }
       .topbar { padding-block: 12px; }
+    }
+    @media print {
+      body { background: #fff; }
+      .login-screen, .sidebar, .topbar, .notice, .no-print { display: none !important; }
+      .app, .app-shell, .workspace { display: block !important; min-height: 0; }
+      .content { width: 100%; padding: 0; }
+      .page-heading { margin-bottom: 16px; }
+      .card { break-inside: auto; box-shadow: none; }
+      .item-card { break-inside: avoid; box-shadow: none; }
+      .detail-back { display: none; }
     }
   </style>
 </head>
@@ -164,7 +211,8 @@
           <div><strong>Espacio Nutricionista</strong><small>GESTIÓN DE CONSULTA · DEMO</small></div>
         </div>
         <div class="nav-label">Consultorio</div>
-        <nav class="nav-list" aria-label="Navegación principal">
+        <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-expanded="false" aria-controls="primaryNav">☰ <span>Menú</span></button>
+        <nav class="nav-list" id="primaryNav" aria-label="Navegación principal">
           <button class="nav-button active" data-view="inicio">Resumen</button>
           <button class="nav-button" data-view="pacientes">Pacientes</button>
           <button class="nav-button" data-view="recetas">Recetas</button>
@@ -174,7 +222,7 @@
         </nav>
         <div class="sidebar-foot">
           <p>Sesión de demostración · datos en este navegador</p>
-          <button class="logout" id="logoutButton" type="button">Cerrar sesión</button>
+          <button class="logout" id="logoutButton" type="button"><span class="logout-full">Cerrar sesión</span><span class="logout-short">Salir</span></button>
         </div>
       </aside>
       <div class="workspace">
@@ -191,11 +239,43 @@
     const STORAGE_KEY = "espacio-nutricionista-demo-v1";
     const STATUSES = ["Pendiente", "Realizada", "Reprogramar"];
     const today = new Date();
+    function localDateKey(date) {
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    }
     const dateAfter = days => {
       const date = new Date();
       date.setDate(date.getDate() + days);
-      return date.toISOString().slice(0, 10);
+      return localDateKey(date);
     };
+    const demoPatients = [
+      "Valeria Ríos", "Andrés Molina", "Camila Duarte", "Mateo Salazar", "Lucía Herrera",
+      "Daniela Pardo", "Santiago León", "Mariana Cruz", "Nicolás Vega", "Isabella Torres",
+      "Samuel Cárdenas", "Gabriela Mejía", "Tomás Navarro", "Juliana Castro", "Emilio Vargas",
+      "Paula Mendoza", "Felipe Rojas", "Renata Silva", "Julián Romero", "Elena Fuentes"
+    ].map((name, index) => ({
+      id: `p-demo-extra-${index + 1}`,
+      name,
+      birthDate: `${1970 + (index * 11) % 35}-${String(index % 12 + 1).padStart(2, "0")}-${String(index % 27 + 1).padStart(2, "0")}`,
+      email: `paciente${index + 1}@demo.test`,
+      schedule: "Dato ficticio de demostración.",
+      conditions: "Sin datos clínicos reales.",
+      familyHistory: "Pendiente de evaluación.",
+      surgeries: "Sin datos registrados.",
+      childrenBirths: "Sin datos registrados.",
+      eatingMode: "Pendiente de evaluación.",
+      dislikes: "Sin datos registrados.",
+      allergies: "Pendiente de evaluación.",
+      createdAt: new Date().toISOString()
+    }));
+    const demoAppointmentOffsets = [-7, -2, 0, 0, 1, 2, 3, 4, 5, 7, 9, 12, 14, 16, 20, 22, 25, 30, 35, 40];
+    const demoFollowups = demoPatients.map((patient, index) => ({
+      id: `f-demo-extra-${index + 1}`,
+      patientId: patient.id,
+      date: dateAfter(demoAppointmentOffsets[index]),
+      topic: "Cita de demostración",
+      notes: "Cita ficticia para probar el calendario; no corresponde a una persona real.",
+      status: "Pendiente"
+    }));
     const seed = {
       patients: [{
         id: "p-demo",
@@ -211,7 +291,7 @@
         dislikes: "Ejemplo: aceitunas.",
         allergies: "Por confirmar.",
         createdAt: new Date().toISOString()
-      }],
+      }, ...demoPatients],
       recipes: [
         { id: "r-demo-1", name: "Avena con fruta", category: "Desayuno", ingredients: "Avena, leche o bebida elegida, fruta de temporada.", instructions: "Cocinar la avena y servir con fruta. Ajustar ingredientes y porciones según indicación profesional." },
         { id: "r-demo-2", name: "Ensalada de legumbres", category: "Almuerzo", ingredients: "Legumbres cocidas, tomate, pepino, hojas verdes y aderezo al gusto.", instructions: "Mezclar los ingredientes y refrigerar hasta servir. Revisar tolerancias individuales." }
@@ -220,18 +300,33 @@
         { id: "e-demo-1", name: "Caminata", frequency: "Según tolerancia y recomendación profesional.", notes: "Ejemplo de actividad; adaptar a la condición y preferencias de cada persona." }
       ],
       plans: [],
-      followups: [{ id: "f-demo-1", patientId: "p-demo", date: dateAfter(3), topic: "Cita de seguimiento inicial", notes: "Ejemplo de seguimiento ficticio.", status: "Pendiente" }]
+      followups: [{ id: "f-demo-1", patientId: "p-demo", date: dateAfter(3), topic: "Cita de seguimiento inicial", notes: "Ejemplo de seguimiento ficticio.", status: "Pendiente" }, ...demoFollowups]
     };
     const clone = value => JSON.parse(JSON.stringify(value));
+    const DEMO_FIXTURES_KEY = `${STORAGE_KEY}-fixtures`;
+    const DEMO_FIXTURES_VERSION = "v1";
     const saved = localStorage.getItem(STORAGE_KEY);
     const data = saved ? JSON.parse(saved) : clone(seed);
-    if (!saved) localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    if (!saved) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      localStorage.setItem(DEMO_FIXTURES_KEY, DEMO_FIXTURES_VERSION);
+    } else if (localStorage.getItem(DEMO_FIXTURES_KEY) !== DEMO_FIXTURES_VERSION && data.patients.some(item => item.id === "p-demo")) {
+      const patientIds = new Set(data.patients.map(item => item.id));
+      const followupIds = new Set(data.followups.map(item => item.id));
+      data.patients.push(...demoPatients.filter(item => !patientIds.has(item.id)));
+      data.followups.push(...demoFollowups.filter(item => !followupIds.has(item.id)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      localStorage.setItem(DEMO_FIXTURES_KEY, DEMO_FIXTURES_VERSION);
+    }
 
     const loginScreen = document.getElementById("loginScreen");
     const app = document.getElementById("app");
     const content = document.getElementById("content");
     let activeView = "inicio";
     let selectedPatientId = "";
+    let calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    let selectedCalendarDate = localDateKey(today);
+    let mobileNavOpen = false;
     let noticeTimer;
 
     function esc(value) {
@@ -268,22 +363,51 @@
     }
     function navTo(view) {
       activeView = view;
-      document.querySelectorAll(".nav-button").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+      const navView = view === "pacienteDetalle" ? "pacientes" : view;
+      document.querySelectorAll(".nav-button").forEach(button => button.classList.toggle("active", button.dataset.view === navView));
+      mobileNavOpen = false;
+      document.querySelector(".sidebar").classList.remove("nav-open");
+      document.getElementById("mobileNavToggle").setAttribute("aria-expanded", "false");
       draw();
     }
     function draw() {
-      const views = { inicio: dashboard, pacientes: patientsPage, recetas: recipesPage, ejercicios: exercisesPage, planes: plansPage, seguimiento: followupsPage };
+      const views = { inicio: dashboard, pacientes: patientsPage, pacienteDetalle: patientDetailPage, recetas: recipesPage, ejercicios: exercisesPage, planes: plansPage, seguimiento: followupsPage };
       content.innerHTML = (views[activeView] || dashboard)();
     }
+    function calendarView() {
+      const year = calendarMonth.getFullYear();
+      const month = calendarMonth.getMonth();
+      const firstOfMonth = new Date(year, month, 1);
+      const firstWeekday = (firstOfMonth.getDay() + 6) % 7;
+      const appointmentsByDate = new Map();
+      data.followups.forEach(item => {
+        appointmentsByDate.set(item.date, (appointmentsByDate.get(item.date) || 0) + 1);
+      });
+      const weekdays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+      const dayButtons = Array.from({ length: 42 }, (_, index) => {
+        const date = new Date(year, month, index - firstWeekday + 1);
+        const key = localDateKey(date);
+        const inMonth = date.getMonth() === month;
+        const count = appointmentsByDate.get(key) || 0;
+        const selected = key === selectedCalendarDate;
+        const isToday = key === localDateKey(today);
+        const label = `${date.toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" })}${count ? `, ${count} ${count === 1 ? "cita" : "citas"}` : ", sin citas"}`;
+        return `<button class="calendar-day${inMonth ? "" : " outside"}${selected ? " selected" : ""}${isToday ? " today" : ""}" type="button" data-calendar-date="${key}" aria-label="${esc(label)}" aria-pressed="${selected}"${inMonth ? "" : " disabled"}>${date.getDate()}${count ? `<span class="calendar-day-count">${count}</span>` : ""}</button>`;
+      }).join("");
+      const selectedDate = new Date(`${selectedCalendarDate}T12:00:00`);
+      const selectedAppointments = data.followups.filter(item => item.date === selectedCalendarDate).sort((a, b) => a.date.localeCompare(b.date));
+      const upcoming = data.followups.filter(item => item.date > selectedCalendarDate && item.status !== "Realizada").sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
+      const appointmentCard = item => `<article class="agenda-item"><div class="item-meta"><strong>${esc(patientName(item.patientId))}</strong><span class="pill ${statusClass(item.status)}">${esc(item.status || "Pendiente")}</span></div><p>${esc(formatDate(item.date))} · ${esc(item.topic || "Cita")}</p></article>`;
+      return `<div class="grid calendar-dashboard"><section class="card"><div class="calendar-heading"><h3>Calendario de citas</h3><div class="calendar-month-controls"><button class="calendar-arrow" type="button" data-calendar-action="previous" aria-label="Mes anterior">‹</button><strong>${esc(calendarMonth.toLocaleDateString("es", { month: "long", year: "numeric" }))}</strong><button class="calendar-arrow" type="button" data-calendar-action="next" aria-label="Mes siguiente">›</button></div></div><div class="calendar-grid" role="group" aria-label="Calendario mensual">${weekdays.map(day => `<span class="calendar-weekday">${day}</span>`).join("")}${dayButtons}</div><p class="calendar-legend">Selecciona un día para consultar sus citas. Los números indican cuántas hay.</p></section><section class="card"><div class="agenda-section"><h3>Citas del ${esc(selectedDate.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" }))}</h3>${selectedAppointments.length ? selectedAppointments.map(appointmentCard).join("") : empty("No hay citas para este día.")}</div><div class="agenda-section"><h4>Próximas citas</h4>${upcoming.length ? upcoming.map(appointmentCard).join("") : empty("No hay próximas citas.")}</div></section></div>`;
+    }
     function dashboard() {
-      const next = [...data.followups].filter(item => item.status !== "Realizada").sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
       const counts = [
         ["Pacientes", data.patients.length, "pacientes"],
         ["Recetas", data.recipes.length, "recetas"],
         ["Ejercicios", data.exercises.length, "ejercicios"],
         ["Seguimientos pendientes", data.followups.filter(item => item.status === "Pendiente").length, "seguimiento"]
       ];
-      return `${heading("Resumen de consulta", "Tu espacio de trabajo", "Organiza la información y el seguimiento de tus pacientes.")}<div class="grid stats">${counts.map(([label, count, view]) => `<button class="stat" type="button" data-view="${view}" aria-label="${esc(label)}: ${count}. Abrir sección"><span>${esc(label)}</span><strong>${count}</strong></button>`).join("")}</div><div class="grid two-col"><section class="card"><h3>Próximos seguimientos</h3>${next.length ? `<div class="stack">${next.map(item => `<div class="item-card"><div class="item-meta"><strong>${esc(patientName(item.patientId))}</strong><span class="pill ${statusClass(item.status)}">${esc(item.status)}</span></div><p>${esc(formatDate(item.date))} · ${esc(item.topic)}</p></div>`).join("")}</div>` : empty("No hay seguimientos próximos.")}</section><section class="card"><h3>Accesos rápidos</h3><div class="stack"><button class="btn solid" data-view="pacientes">＋ Registrar paciente</button><button class="btn" data-view="recetas">＋ Añadir receta</button><button class="btn" data-view="seguimiento">＋ Programar seguimiento</button></div><p class="note" style="margin-top:16px">Este borrador guarda los datos solo en el almacenamiento local de este navegador. No lo uses para historias clínicas reales.</p></section></div>`;
+      return `${heading("Resumen de consulta", "Tu espacio de trabajo", "Organiza la información y el seguimiento de tus pacientes.")}<div class="grid stats">${counts.map(([label, count, view]) => `<button class="stat" type="button" data-view="${view}" aria-label="${esc(label)}: ${count}. Abrir sección"><span>${esc(label)}</span><strong>${count}</strong></button>`).join("")}</div>${calendarView()}<section class="card"><h3>Accesos rápidos</h3><div class="stack"><button class="btn solid" data-view="pacientes">＋ Registrar paciente</button><button class="btn" data-view="recetas">＋ Añadir receta</button><button class="btn" data-view="seguimiento">＋ Programar seguimiento</button></div><p class="note" style="margin-top:16px">Este borrador guarda los datos solo en el almacenamiento local de este navegador. No lo uses para historias clínicas reales.</p></section>`;
     }
     function patientsPage() {
       const selected = data.patients.find(item => item.id === selectedPatientId) || data.patients[0];
@@ -303,9 +427,31 @@
         <div class="field"><label for="patientDislikes">Alimentos que no le gustan</label><textarea id="patientDislikes" name="dislikes"></textarea></div>
         <div class="field full"><label for="patientAllergies">Alergias o intolerancias</label><textarea id="patientAllergies" name="allergies"></textarea></div>
       </div><div class="form-actions"><button class="btn solid" type="submit">Guardar paciente</button></div></form></details>
-      <div class="grid two-col"><section class="card"><h3>Listado</h3>${filtered.length ? `<div class="table-wrap"><table><thead><tr><th>Paciente</th><th>Fecha de nacimiento</th><th>Correo</th></tr></thead><tbody>${filtered.map(p => `<tr><td><button class="text-button" data-select-patient="${esc(p.id)}">${esc(p.name)}</button></td><td>${esc(formatDate(p.birthDate))}</td><td>${esc(p.email || "—")}</td></tr>`).join("")}</tbody></table></div>` : empty("No se encontraron pacientes.")}</section>${selected ? `<section class="card"><div class="item-meta"><h3 style="margin:0">${esc(selected.name)}</h3><button class="btn danger" data-delete-patient="${esc(selected.id)}" type="button">Eliminar</button></div><p class="muted">${esc(selected.email || "Sin correo")} · Nacimiento: ${esc(formatDate(selected.birthDate))}</p><div class="stack" style="margin-top:15px">${[
-        ["Horario diario", selected.schedule], ["Enfermedades / condiciones", selected.conditions], ["Antecedentes familiares", selected.familyHistory], ["Cirugías", selected.surgeries], ["Hijos y nacimientos", selected.childrenBirths], ["Modo de comer", selected.eatingMode], ["No le gusta", selected.dislikes], ["Alergias", selected.allergies]
-      ].map(([label, value]) => `<div class="item-card"><h4>${esc(label)}</h4><p>${esc(value || "Sin información registrada")}</p></div>`).join("")}</div></section>` : `<section class="card">${empty("Agrega un paciente para comenzar.")}</section>`}</div>`;
+      <section class="card patient-list-card"><h3>Listado</h3>${filtered.length ? `<div class="table-wrap"><table><thead><tr><th>Paciente</th><th>Fecha de nacimiento</th><th>Correo</th></tr></thead><tbody>${filtered.map(p => `<tr class="patient-row" data-select-patient="${esc(p.id)}"><td><button class="text-button" aria-label="Abrir ficha de ${esc(p.name)}">${esc(p.name)}</button></td><td>${esc(formatDate(p.birthDate))}</td><td>${esc(p.email || "—")}</td></tr>`).join("")}</tbody></table></div>` : empty("No se encontraron pacientes.")}</section>`;
+    }
+    function patientDetailPage() {
+      const patient = data.patients.find(item => item.id === selectedPatientId);
+      if (!patient) {
+        activeView = "pacientes";
+        return patientsPage();
+      }
+      const patientPlans = data.plans.filter(item => item.patientId === patient.id).sort((a, b) => b.date.localeCompare(a.date));
+      const patientFollowups = data.followups.filter(item => item.patientId === patient.id).sort((a, b) => b.date.localeCompare(a.date));
+      const fields = [
+        ["Horario diario", patient.schedule], ["Enfermedades / condiciones", patient.conditions],
+        ["Antecedentes familiares", patient.familyHistory], ["Cirugías", patient.surgeries],
+        ["Hijos y nacimientos", patient.childrenBirths], ["Modo de comer", patient.eatingMode],
+        ["Alimentos que no le gustan", patient.dislikes], ["Alergias o intolerancias", patient.allergies]
+      ];
+      const recipesFor = plan => (plan.recipeIds || []).map(id => {
+        const recipe = data.recipes.find(item => item.id === id);
+        return recipe ? `${recipe.name}${recipe.category ? ` · ${recipe.category}` : ""}${recipe.ingredients ? ` · ${recipe.ingredients}` : ""}` : "Receta eliminada";
+      }).join("; ") || "Ninguna indicada";
+      const exercisesFor = plan => (plan.exerciseIds || []).map(id => {
+        const exercise = data.exercises.find(item => item.id === id);
+        return exercise ? `${exercise.name}${exercise.frequency ? ` · ${exercise.frequency}` : ""}${exercise.notes ? ` · ${exercise.notes}` : ""}` : "Actividad eliminada";
+      }).join("; ") || "Ninguna indicada";
+      return `<div class="detail-back no-print"><button class="btn subtle" type="button" data-back-patients>← Volver a pacientes</button></div>${heading("Ficha del paciente", patient.name, `${patient.email || "Sin correo"} · Nacimiento: ${formatDate(patient.birthDate)}`, `<div class="toolbar no-print"><button class="btn danger" type="button" data-delete-patient="${esc(patient.id)}">Eliminar paciente</button><button class="btn solid" type="button" data-print-summary>Imprimir / Guardar PDF</button></div>`)}<section class="card"><h3>Historial clínico</h3><div class="grid two-col">${fields.map(([label, value]) => `<article class="item-card"><h4>${esc(label)}</h4><p>${esc(value || "Sin información registrada")}</p></article>`).join("")}</div></section><section class="card" style="margin-top:16px"><h3>Citas y seguimientos (${patientFollowups.length})</h3>${patientFollowups.length ? `<div class="stack">${patientFollowups.map(item => `<article class="item-card"><div class="item-meta"><h4>${esc(item.topic || "Seguimiento")}</h4><span class="pill ${statusClass(item.status)}">${esc(item.date > dateAfter(0) ? "Próxima" : "Pasada")} · ${esc(item.status || "Pendiente")}</span></div><p><strong>Fecha:</strong> ${esc(formatDate(item.date))}</p><p style="margin-top:6px"><strong>Notas:</strong> ${esc(item.notes || "Sin notas registradas")}</p></article>`).join("")}</div>` : empty("Todavía no hay citas registradas para este paciente.")}</section><section class="card" style="margin-top:16px"><h3>Planes recomendados (${patientPlans.length})</h3>${patientPlans.length ? `<div class="stack">${patientPlans.map(plan => `<article class="item-card"><div class="item-meta"><h4>Plan del ${esc(formatDate(plan.date))}</h4></div><p><strong>Recetas:</strong> ${esc(recipesFor(plan))}</p><p style="margin-top:6px"><strong>Ejercicios / actividades:</strong> ${esc(exercisesFor(plan))}</p><p style="margin-top:6px"><strong>Notas:</strong> ${esc(plan.notes || "Sin notas registradas")}</p></article>`).join("")}</div>` : empty("Todavía no hay planes recomendados para este paciente.")}</section>`;
     }
     function statusClass(status) { return status === "Realizada" ? "done" : status === "Reprogramar" ? "reschedule" : "pending"; }
     function recipesPage() {
@@ -339,11 +485,32 @@
       app.style.display = "none";
       loginScreen.style.display = "grid";
     });
+    document.getElementById("mobileNavToggle").addEventListener("click", () => {
+      mobileNavOpen = !mobileNavOpen;
+      document.querySelector(".sidebar").classList.toggle("nav-open", mobileNavOpen);
+      document.getElementById("mobileNavToggle").setAttribute("aria-expanded", String(mobileNavOpen));
+    });
     document.addEventListener("click", event => {
+      if (event.target.closest("[data-back-patients]")) { navTo("pacientes"); return; }
+      if (event.target.closest("[data-print-summary]")) { window.print(); return; }
+      const calendarAction = event.target.closest("[data-calendar-action]");
+      if (calendarAction) {
+        const offset = calendarAction.dataset.calendarAction === "previous" ? -1 : 1;
+        calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + offset, 1);
+        selectedCalendarDate = localDateKey(calendarMonth);
+        draw();
+        return;
+      }
+      const calendarDay = event.target.closest("[data-calendar-date]");
+      if (calendarDay && !calendarDay.disabled) {
+        selectedCalendarDate = calendarDay.dataset.calendarDate;
+        draw();
+        return;
+      }
       const viewButton = event.target.closest("[data-view]");
       if (viewButton) { navTo(viewButton.dataset.view); return; }
       const selectButton = event.target.closest("[data-select-patient]");
-      if (selectButton) { selectedPatientId = selectButton.dataset.selectPatient; draw(); return; }
+      if (selectButton) { selectedPatientId = selectButton.dataset.selectPatient; navTo("pacienteDetalle"); return; }
       const deleteButton = event.target.closest("[data-delete-patient], [data-delete-recipe], [data-delete-exercise], [data-delete-plan], [data-delete-followup]");
       if (!deleteButton) return;
       if (!confirm("¿Quieres eliminar este registro? Esta acción no se puede deshacer.")) return;
