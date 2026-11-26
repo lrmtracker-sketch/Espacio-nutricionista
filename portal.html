@@ -108,6 +108,8 @@
     .btn.solid:hover { background: var(--orange-deep); }
     .btn.subtle { border-color: var(--line); color: var(--muted); }
     .btn.danger { border-color: #efcaca; color: var(--red); }
+    .quick-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 13px 16px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+    .quick-actions h3 { margin: 0 auto 0 0; font-size: 19px; }
     .field { display: grid; gap: 6px; min-width: 0; }
     .field label { color: var(--ink); font-size: 11px; font-weight: 700; }
     .field small { color: var(--muted); font-size: 10px; }
@@ -163,6 +165,8 @@
       .two-col { grid-template-columns: 1fr; }
       .two-col > * { min-width: 0; }
       .calendar-dashboard { grid-template-columns: 1fr; }
+      .quick-actions h3 { width: 100%; }
+      .quick-actions .btn { flex: 1 1 160px; }
       .form-grid { grid-template-columns: 1fr; }
       .field.full { grid-column: auto; }
       .content { padding-top: 24px; }
@@ -407,14 +411,14 @@
         ["Ejercicios", data.exercises.length, "ejercicios"],
         ["Seguimientos pendientes", data.followups.filter(item => item.status === "Pendiente").length, "seguimiento"]
       ];
-      return `${heading("Resumen de consulta", "Tu espacio de trabajo", "Organiza la información y el seguimiento de tus pacientes.")}<div class="grid stats">${counts.map(([label, count, view]) => `<button class="stat" type="button" data-view="${view}" aria-label="${esc(label)}: ${count}. Abrir sección"><span>${esc(label)}</span><strong>${count}</strong></button>`).join("")}</div>${calendarView()}<section class="card"><h3>Accesos rápidos</h3><div class="stack"><button class="btn solid" data-view="pacientes">＋ Registrar paciente</button><button class="btn" data-view="recetas">＋ Añadir receta</button><button class="btn" data-view="seguimiento">＋ Programar seguimiento</button></div><p class="note" style="margin-top:16px">Este borrador guarda los datos solo en el almacenamiento local de este navegador. No lo uses para historias clínicas reales.</p></section>`;
+      return `${heading("Resumen de consulta", "Tu espacio de trabajo", "Organiza la información y el seguimiento de tus pacientes.")}<section class="quick-actions" aria-label="Accesos rápidos"><h3>Accesos rápidos</h3><button class="btn solid" data-view="seguimiento" data-open-form="followup">＋ Agendar cita</button><button class="btn" data-view="pacientes" data-open-form="patient">＋ Registrar paciente</button></section><div class="grid stats">${counts.map(([label, count, view]) => `<button class="stat" type="button" data-view="${view}" aria-label="${esc(label)}: ${count}. Abrir sección"><span>${esc(label)}</span><strong>${count}</strong></button>`).join("")}</div>${calendarView()}<p class="note" style="margin-top:16px">Este borrador guarda los datos solo en el almacenamiento local de este navegador. No lo uses para historias clínicas reales.</p>`;
     }
     function patientsPage() {
       const selected = data.patients.find(item => item.id === selectedPatientId) || data.patients[0];
       selectedPatientId = selected ? selected.id : "";
       const search = document.getElementById("patientSearch")?.value?.trim().toLowerCase() || "";
       const filtered = data.patients.filter(item => item.name.toLowerCase().includes(search) || item.email.toLowerCase().includes(search));
-      return `${heading("Fichas", "Pacientes", "Registra el primer contacto y consulta la ficha de cada paciente.", `<div class="toolbar"><input id="patientSearch" type="search" placeholder="Buscar por nombre o correo" value="${esc(search)}" aria-label="Buscar pacientes"></div>`)}<details class="form-card" id="patientFormDetails"><summary>＋ Agregar paciente</summary><form data-form="patient"><div class="form-grid">
+      return `${heading("Fichas", "Pacientes", "Registra el primer contacto y consulta la ficha de cada paciente.", `<div class="toolbar"><input id="patientSearch" type="search" placeholder="Buscar por nombre o correo" value="${esc(search)}" aria-label="Buscar pacientes"></div>`)}<details class="form-card" id="patientFormDetails" data-form-details="patient"><summary>＋ Agregar paciente</summary><form data-form="patient"><div class="form-grid">
         <div class="field"><label for="patientName">Nombre y apellido *</label><input id="patientName" name="name" required></div>
         <div class="field"><label for="patientBirth">Fecha de nacimiento *</label><input id="patientBirth" name="birthDate" type="date" required></div>
         <div class="field"><label for="patientEmail">Correo electrónico</label><input id="patientEmail" name="email" type="email"></div>
@@ -465,7 +469,7 @@
     }
     function followupsPage() {
       const ordered = [...data.followups].sort((a, b) => a.date.localeCompare(b.date));
-      return `${heading("Citas y evolución", "Seguimiento", "Programa citas, deja notas de evolución y actualiza su estado.")}${data.patients.length ? `<details class="form-card"><summary>＋ Agregar cita / seguimiento</summary><form data-form="followup"><div class="form-grid"><div class="field"><label>Paciente *</label><select name="patientId" required>${patientOptions(selectedPatientId)}</select></div><div class="field"><label>Fecha *</label><input name="date" type="date" value="${dateAfter(0)}" required></div><div class="field"><label>Motivo o tema</label><input name="topic" placeholder="Ej. Control mensual"></div><div class="field"><label>Estado inicial</label><select name="status">${STATUSES.map(s => `<option>${s}</option>`).join("")}</select></div><div class="field full"><label>Notas de la cita / actualización</label><textarea name="notes" placeholder="Registrar observaciones de seguimiento"></textarea></div></div><div class="form-actions"><button class="btn solid">Guardar seguimiento</button></div></form></details>` : `<div class="note" style="margin-bottom:18px">Agrega primero un paciente para programar un seguimiento.</div>`}<section class="card"><h3>Historial de seguimiento (${ordered.length})</h3>${ordered.length ? `<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Paciente / tema</th><th>Notas</th><th>Estado</th><th></th></tr></thead><tbody>${ordered.map(item => `<tr><td>${esc(formatDate(item.date))}</td><td><strong>${esc(patientName(item.patientId))}</strong><small>${esc(item.topic || "Seguimiento")}</small></td><td>${esc(item.notes || "—")}</td><td><select aria-label="Actualizar estado" data-status-id="${esc(item.id)}">${STATUSES.map(status => `<option${item.status === status ? " selected" : ""}>${status}</option>`).join("")}</select></td><td><button class="btn danger" type="button" data-delete-followup="${esc(item.id)}">Eliminar</button></td></tr>`).join("")}</tbody></table></div>` : empty("Todavía no hay citas registradas.")}</section>`;
+      return `${heading("Citas y evolución", "Seguimiento", "Programa citas, deja notas de evolución y actualiza su estado.")}${data.patients.length ? `<details class="form-card" data-form-details="followup"><summary>＋ Agregar cita / seguimiento</summary><form data-form="followup"><div class="form-grid"><div class="field"><label>Paciente *</label><select name="patientId" required>${patientOptions(selectedPatientId)}</select></div><div class="field"><label>Fecha *</label><input name="date" type="date" value="${dateAfter(0)}" required></div><div class="field"><label>Motivo o tema</label><input name="topic" placeholder="Ej. Control mensual"></div><div class="field"><label>Estado inicial</label><select name="status">${STATUSES.map(s => `<option>${s}</option>`).join("")}</select></div><div class="field full"><label>Notas de la cita / actualización</label><textarea name="notes" placeholder="Registrar observaciones de seguimiento"></textarea></div></div><div class="form-actions"><button class="btn solid">Guardar seguimiento</button></div></form></details>` : `<div class="note" style="margin-bottom:18px">Agrega primero un paciente para programar un seguimiento.</div>`}<section class="card"><h3>Historial de seguimiento (${ordered.length})</h3>${ordered.length ? `<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Paciente / tema</th><th>Notas</th><th>Estado</th><th></th></tr></thead><tbody>${ordered.map(item => `<tr><td>${esc(formatDate(item.date))}</td><td><strong>${esc(patientName(item.patientId))}</strong><small>${esc(item.topic || "Seguimiento")}</small></td><td>${esc(item.notes || "—")}</td><td><select aria-label="Actualizar estado" data-status-id="${esc(item.id)}">${STATUSES.map(status => `<option${item.status === status ? " selected" : ""}>${status}</option>`).join("")}</select></td><td><button class="btn danger" type="button" data-delete-followup="${esc(item.id)}">Eliminar</button></td></tr>`).join("")}</tbody></table></div>` : empty("Todavía no hay citas registradas.")}</section>`;
     }
 
     document.getElementById("loginForm").addEventListener("submit", event => {
@@ -508,7 +512,12 @@
         return;
       }
       const viewButton = event.target.closest("[data-view]");
-      if (viewButton) { navTo(viewButton.dataset.view); return; }
+      if (viewButton) {
+        navTo(viewButton.dataset.view);
+        const formDetails = viewButton.dataset.openForm && content.querySelector(`[data-form-details="${viewButton.dataset.openForm}"]`);
+        if (formDetails) formDetails.open = true;
+        return;
+      }
       const selectButton = event.target.closest("[data-select-patient]");
       if (selectButton) { selectedPatientId = selectButton.dataset.selectPatient; navTo("pacienteDetalle"); return; }
       const deleteButton = event.target.closest("[data-delete-patient], [data-delete-recipe], [data-delete-exercise], [data-delete-plan], [data-delete-followup]");
