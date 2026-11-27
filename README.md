@@ -11,7 +11,7 @@ Vite builds both pages for Netlify.
    the `VITE_FIREBASE_*` variables in `.env.local`.
 4. In Firebase Authentication, enable Email/Password.
 5. Create a Cloud Firestore database and publish `firestore.rules` before creating
-   an account in the portal.
+   an account in the portal. Republish the rules after changing them.
 6. Run `npm run dev`; use `npm run build` to verify the production output.
 
 Firebase project IDs are lowercase and globally unique. The ID in `.env.example`
@@ -31,6 +31,10 @@ Function for ordinary data access.
 
 The portal starts with an empty Firestore workspace. Existing browser `localStorage`
 demo records are not uploaded or changed automatically.
+After signing in with an empty workspace, use **Cargar datos ficticios** on the
+dashboard to add the former demo set once: 21 patients (the sample patient plus
+the 20 requested), 21 appointments, two recipes, and one activity. This does not
+modify existing records.
 
 ## Collections
 

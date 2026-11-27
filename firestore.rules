@@ -25,12 +25,18 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.auth.uid == userId
         && request.resource.data.uid == userId
-        && request.resource.data.keys().hasOnly(["uid", "email", "displayName", "createdAt", "updatedAt"]);
+        && request.resource.data.keys().hasOnly(["uid", "email", "displayName", "createdAt", "updatedAt", "demoSeeded"])
+        && (!("demoSeeded" in request.resource.data) || request.resource.data.demoSeeded is bool);
       allow update: if signedIn()
         && request.auth.uid == userId
         && resource.data.uid == userId
         && request.resource.data.uid == userId
-        && request.resource.data.keys().hasOnly(["uid", "email", "displayName", "createdAt", "updatedAt"]);
+        && request.resource.data.keys().hasOnly(["uid", "email", "displayName", "createdAt", "updatedAt", "demoSeeded"])
+        && (!("demoSeeded" in request.resource.data) || request.resource.data.demoSeeded is bool)
+        && (
+          request.resource.data.get("demoSeeded", false) == resource.data.get("demoSeeded", false)
+          || request.resource.data.get("demoSeeded", false) == true
+        );
       allow delete: if false;
     }
 

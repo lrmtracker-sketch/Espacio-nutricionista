@@ -298,7 +298,7 @@
     import { onAuthStateChanged } from "firebase/auth";
     import { auth, firebaseConfigured, missingFirebaseSettings } from "/src/firebase/config.js";
     import { getAuthErrorMessage, register, signIn, signOutUser } from "/src/firebase/authService.js";
-    import { commitPortalChanges, ensureUserProfile, loadPortalData, newRecordId } from "/src/services/portalDataService.js";
+    import { commitPortalChanges, ensureUserProfile, loadPortalData, newRecordId, seedDemoWorkspace } from "/src/services/portalDataService.js";
 
     const STATUSES = ["Pendiente", "Realizada", "Reprogramar"];
     const today = new Date();
@@ -313,7 +313,7 @@
     const loginScreen = document.getElementById("loginScreen");
     const app = document.getElementById("app");
     const content = document.getElementById("content");
-    const emptyWorkspace = () => ({ patients: [], recipes: [], exercises: [], plans: [], followups: [] });
+    const emptyWorkspace = () => ({ patients: [], recipes: [], exercises: [], plans: [], followups: [], demoSeeded: false });
     const authMessage = document.getElementById("authMessage");
     let data = emptyWorkspace();
     let currentUser = null;
@@ -397,7 +397,11 @@
       return `<div class="grid calendar-dashboard"><section class="card"><div class="calendar-heading"><h3>Calendario de citas</h3><div class="calendar-month-controls"><button class="calendar-arrow" type="button" data-calendar-action="previous" aria-label="Mes anterior">‹</button><strong>${esc(calendarMonth.toLocaleDateString("es", { month: "long", year: "numeric" }))}</strong><button class="calendar-arrow" type="button" data-calendar-action="next" aria-label="Mes siguiente">›</button></div></div><div class="calendar-grid" role="group" aria-label="Calendario mensual">${weekdays.map(day => `<span class="calendar-weekday">${day}</span>`).join("")}${dayButtons}</div><p class="calendar-legend">Selecciona un día para consultar sus citas. Los números indican cuántas hay.</p></section><section class="card"><div class="agenda-section"><h3>Citas del ${esc(selectedDate.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" }))}</h3>${selectedAppointments.length ? selectedAppointments.map(appointmentCard).join("") : empty("No hay citas para este día.")}</div><div class="agenda-section"><h4>Próximas citas</h4>${upcoming.length ? upcoming.map(appointmentCard).join("") : empty("No hay próximas citas.")}</div></section></div>`;
     }
     function dashboard() {
-      return `${heading("Resumen de consulta", "Tu espacio de trabajo", "")}<section class="quick-actions" aria-label="Accesos rápidos"><h3>Accesos rápidos</h3><button class="btn solid" data-view="seguimiento" data-open-form="followup">＋ Agendar cita</button><button class="btn" data-view="pacientes" data-open-form="patient">＋ Registrar paciente</button><button class="btn" data-view="pacientes">Ver pacientes</button></section>${calendarView()}<p class="note" style="margin-top:16px">Antes de guardar datos reales, confirma la región del proyecto Firebase, publica estas reglas de Firestore y revisa los requisitos de privacidad aplicables.</p>`;
+      const hasWorkspaceData = ["patients", "recipes", "exercises", "plans", "followups"].some(type => data[type].length > 0);
+      const demoSeedCard = !data.demoSeeded && !hasWorkspaceData
+        ? `<section class="card" style="margin-bottom:16px"><h3>¿Quieres probar el portal con datos ficticios?</h3><p>Se cargarán 21 pacientes, sus citas de ejemplo, 2 recetas y 1 actividad. No se modificará ningún dato existente.</p><button class="btn solid" type="button" data-seed-demo>Cargar datos ficticios</button></section>`
+        : "";
+      return `${heading("Resumen de consulta", "Tu espacio de trabajo", "")}${demoSeedCard}<section class="quick-actions" aria-label="Accesos rápidos"><h3>Accesos rápidos</h3><button class="btn solid" data-view="seguimiento" data-open-form="followup">＋ Agendar cita</button><button class="btn" data-view="pacientes" data-open-form="patient">＋ Registrar paciente</button><button class="btn" data-view="pacientes">Ver pacientes</button></section>${calendarView()}<p class="note" style="margin-top:16px">Antes de guardar datos reales, confirma la región del proyecto Firebase, publica estas reglas de Firestore y revisa los requisitos de privacidad aplicables.</p>`;
     }
     function patientsPage() {
       const selected = data.patients.find(item => item.id === selectedPatientId) || data.patients[0];
@@ -638,6 +642,27 @@
       patientSectionPrintState = null;
     });
     document.addEventListener("click", async event => {
+      const seedDemoButton = event.target.closest("[data-seed-demo]");
+      if (seedDemoButton) {
+        if (!confirm("Se crearán 21 pacientes, 21 citas, 2 recetas y 1 ejercicio ficticios para esta cuenta. Esta carga solo se puede hacer una vez. ¿Continuar?")) return;
+        seedDemoButton.disabled = true;
+        try {
+          data = await seedDemoWorkspace(currentUser.uid);
+          draw();
+          flash("Se cargaron los datos ficticios en Firestore.");
+        } catch (error) {
+          console.error("Error cargando los datos ficticios:", error);
+          seedDemoButton.disabled = false;
+          if (error.code === "demo/already-seeded") {
+            flash("Los datos de ejemplo ya fueron cargados para esta cuenta.", true);
+          } else if (error.code === "demo/workspace-not-empty") {
+            flash("La carga de ejemplo solo está disponible en un espacio de trabajo vacío.", true);
+          } else {
+            flash("No se pudieron cargar los datos de ejemplo. Revisa la conexión y las reglas de Firestore.", true);
+          }
+        }
+        return;
+      }
       if (event.target.closest("[data-close-followup-dialog]")) {
         document.getElementById("followupDialog").close();
         return;
