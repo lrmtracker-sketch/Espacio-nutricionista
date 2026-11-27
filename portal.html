@@ -42,7 +42,6 @@
     .demo-hint strong { color: var(--orange-deep); }
     #firebaseSetupNotice[hidden] { display: none !important; }
     .auth-message { min-height: 1.5em; margin: 8px 0 0; color: var(--red); font-size: 12px; }
-    .privacy-note { margin: 18px 0 0; color: var(--muted); font-size: 11px; }
     .app { display: none; min-height: 100vh; }
     .app-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
     .sidebar { display: flex; flex-direction: column; padding: 24px 16px; background: var(--orange); color: #fff; }
@@ -246,7 +245,6 @@
         <button class="btn solid auth-action" type="submit" style="width:100%;margin-top:19px">Entrar al espacio</button>
       </form>
       <div class="demo-hint" id="firebaseSetupNotice" hidden></div>
-      <p class="privacy-note">El acceso usa Firebase. Configura y publica las reglas de Firestore antes de guardar información de pacientes.</p>
     </div>
   </section>
 
@@ -268,7 +266,6 @@
           <button class="nav-button" data-view="seguimiento">Seguimiento</button>
         </nav>
         <div class="sidebar-foot">
-          <p>Datos privados de tu cuenta Firebase</p>
           <button class="logout" id="logoutButton" type="button"><span class="logout-full">Cerrar sesión</span><span class="logout-short">Salir</span></button>
         </div>
       </aside>
@@ -291,7 +288,7 @@
   </dialog>
   <script type="module">
     import { onAuthStateChanged } from "firebase/auth";
-    import { auth, firebaseConfigured, missingFirebaseSettings } from "/src/firebase/config.js";
+    import { auth, firebaseConfigured } from "/src/firebase/config.js";
     import { getAuthErrorMessage, signIn, signOutUser } from "/src/firebase/authService.js";
     import { commitPortalChanges, ensureUserProfile, loadPortalData, newRecordId, seedDemoWorkspace } from "/src/services/portalDataService.js";
 
@@ -396,7 +393,7 @@
       const demoSeedCard = !data.demoSeeded && !hasWorkspaceData
         ? `<section class="card" style="margin-bottom:16px"><h3>¿Quieres probar el portal con datos ficticios?</h3><p>Se cargarán 21 pacientes, sus citas de ejemplo, 2 recetas y 1 actividad. No se modificará ningún dato existente.</p><button class="btn solid" type="button" data-seed-demo>Cargar datos ficticios</button></section>`
         : "";
-      return `${heading("Resumen de consulta", "Tu espacio de trabajo", "")}${demoSeedCard}<section class="quick-actions" aria-label="Accesos rápidos"><h3>Accesos rápidos</h3><button class="btn solid" data-view="seguimiento" data-open-form="followup">＋ Agendar cita</button><button class="btn" data-view="pacientes" data-open-form="patient">＋ Registrar paciente</button><button class="btn" data-view="pacientes">Ver pacientes</button></section>${calendarView()}<p class="note" style="margin-top:16px">Antes de guardar datos reales, confirma la región del proyecto Firebase, publica estas reglas de Firestore y revisa los requisitos de privacidad aplicables.</p>`;
+      return `${heading("Resumen de consulta", "Tu espacio de trabajo", "")}${demoSeedCard}<section class="quick-actions" aria-label="Accesos rápidos"><h3>Accesos rápidos</h3><button class="btn solid" data-view="seguimiento" data-open-form="followup">＋ Agendar cita</button><button class="btn" data-view="pacientes" data-open-form="patient">＋ Registrar paciente</button><button class="btn" data-view="pacientes">Ver pacientes</button></section>${calendarView()}`;
     }
     function patientsPage() {
       const selected = data.patients.find(item => item.id === selectedPatientId) || data.patients[0];
@@ -541,7 +538,7 @@
     const todayLabel = document.getElementById("todayLabel");
     if (!firebaseConfigured) {
       firebaseSetupNotice.hidden = false;
-      firebaseSetupNotice.innerHTML = `<strong>Falta configurar Firebase.</strong><br>Completa estas variables en Netlify y en tu archivo .env.local:<br><small>${esc(missingFirebaseSettings.join(", "))}</small>`;
+      firebaseSetupNotice.innerHTML = "<strong>Acceso no disponible.</strong><br>Contacta al administrador del sistema.";
       document.querySelectorAll(".auth-action").forEach(button => { button.disabled = true; });
     } else {
       onAuthStateChanged(auth, async user => {
@@ -558,7 +555,7 @@
         data = emptyWorkspace();
         loginScreen.style.display = "none";
         app.style.display = "block";
-        content.innerHTML = `<p class="muted">Cargando tus datos de Firebase…</p>`;
+        content.innerHTML = `<p class="muted">Cargando tus datos…</p>`;
         try {
           await ensureUserProfile(user);
           const userData = await loadPortalData(user.uid);
@@ -571,7 +568,7 @@
           currentUser = null;
           app.style.display = "none";
           loginScreen.style.display = "grid";
-          authMessage.textContent = "No se pudieron cargar los datos. Revisa la conexión y las reglas de Firestore.";
+          authMessage.textContent = "No se pudieron cargar los datos. Revisa tu conexión o inténtalo más tarde.";
           try {
             await signOutUser();
           } catch (signOutError) {
@@ -630,7 +627,7 @@
         try {
           data = await seedDemoWorkspace(currentUser.uid);
           draw();
-          flash("Se cargaron los datos ficticios en Firestore.");
+          flash("Se cargaron los datos ficticios.");
         } catch (error) {
           console.error("Error cargando los datos ficticios:", error);
           seedDemoButton.disabled = false;
@@ -639,7 +636,7 @@
           } else if (error.code === "demo/workspace-not-empty") {
             flash("La carga de ejemplo solo está disponible en un espacio de trabajo vacío.", true);
           } else {
-            flash("No se pudieron cargar los datos de ejemplo. Revisa la conexión y las reglas de Firestore.", true);
+            flash("No se pudieron cargar los datos de ejemplo. Revisa tu conexión o inténtalo más tarde.", true);
           }
         }
         return;
@@ -735,7 +732,7 @@
         flash("Registro eliminado.");
       } catch (error) {
         console.error("Error eliminando el registro:", error);
-        flash("No se pudo eliminar. Revisa la conexión y los permisos de Firestore.", true);
+        flash("No se pudo eliminar. Revisa tu conexión o inténtalo más tarde.", true);
       }
     });
     document.addEventListener("keydown", event => {
@@ -768,7 +765,7 @@
           } catch (error) {
             console.error("Error actualizando el estado de la cita:", error);
             draw();
-            flash("No se pudo actualizar el estado. Revisa la conexión y los permisos de Firestore.", true);
+            flash("No se pudo actualizar el estado. Revisa tu conexión o inténtalo más tarde.", true);
           }
         }
       }
@@ -800,7 +797,7 @@
           return;
         }
 
-        let successMessage = "Registro guardado en Firestore.";
+        let successMessage = "Registro guardado correctamente.";
         if (form.dataset.form === "patient") {
           const patient = {
             id: newRecordId("patients"), name: value("name"), birthDate: value("birthDate"), email: value("email"),
@@ -855,7 +852,7 @@
           if (patient) {
             data.patients.push(patient);
             selectedPatientId = patient.id;
-            successMessage = "Paciente y primera cita guardados en Firestore.";
+            successMessage = "Paciente y primera cita guardados correctamente.";
           }
           data.followups.push(followup);
           activeView = "seguimiento";
@@ -866,9 +863,9 @@
         console.error("Error guardando datos en Firestore:", error);
         const saveStatus = form.querySelector("[data-followup-save-status]");
         if (saveStatus) {
-          saveStatus.textContent = "No se pudo guardar. Revisa la conexión y los permisos de Firestore.";
+          saveStatus.textContent = "No se pudo guardar. Revisa tu conexión o inténtalo más tarde.";
         } else {
-          flash("No se pudo guardar. Revisa la conexión y los permisos de Firestore.", true);
+          flash("No se pudo guardar. Revisa tu conexión o inténtalo más tarde.", true);
         }
       }
     });

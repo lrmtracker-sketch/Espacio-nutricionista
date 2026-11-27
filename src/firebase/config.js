@@ -11,10 +11,7 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID
 };
 
-export const missingFirebaseSettings = Object.entries(firebaseConfig)
-  .filter(([, value]) => !value)
-  .map(([key]) => key);
-export const firebaseConfigured = missingFirebaseSettings.length === 0;
+export const firebaseConfigured = Object.values(firebaseConfig).every(Boolean);
 
 let auth = null;
 let db = null;

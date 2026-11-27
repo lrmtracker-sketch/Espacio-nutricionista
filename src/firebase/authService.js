@@ -23,10 +23,10 @@ export function getAuthErrorMessage(error) {
     "auth/invalid-email": "El correo electrónico no tiene un formato válido.",
     "auth/invalid-credential": "Correo o contraseña incorrectos.",
     "auth/user-disabled": "Esta cuenta está desactivada.",
-    "auth/operation-not-allowed": "Activa el método Email/Password en Firebase Authentication.",
-    "auth/configuration-not-found": "Configura Firebase Authentication para este proyecto.",
+    "auth/operation-not-allowed": "El acceso con correo y contraseña no está habilitado. Contacta al administrador.",
+    "auth/configuration-not-found": "El acceso no está configurado correctamente. Contacta al administrador.",
     "auth/too-many-requests": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
-    "auth/network-request-failed": "No se pudo conectar con Firebase. Revisa tu conexión."
+    "auth/network-request-failed": "No se pudo conectar. Revisa tu conexión."
   };
   return messages[error.code] || "No se pudo completar la autenticación. Inténtalo de nuevo.";
 }
