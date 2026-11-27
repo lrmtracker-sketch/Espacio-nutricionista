@@ -40,6 +40,8 @@
     .subtitle { color: var(--muted); margin: 0 0 26px; }
     .demo-hint { border-radius: 12px; padding: 12px 14px; margin-top: 18px; background: var(--cream); color: var(--muted); font-size: 12px; }
     .demo-hint strong { color: var(--orange-deep); }
+    #firebaseSetupNotice[hidden] { display: none !important; }
+    .auth-message { min-height: 1.5em; margin: 8px 0 0; color: var(--red); font-size: 12px; }
     .privacy-note { margin: 18px 0 0; color: var(--muted); font-size: 11px; }
     .app { display: none; min-height: 100vh; }
     .app-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
@@ -137,6 +139,35 @@
     .item-card h4 { margin: 0 0 5px; font-size: 14px; }
     .item-card p { margin: 0; color: var(--muted); font-size: 12px; white-space: pre-line; }
     .item-card .item-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .appointment-card { position: relative; cursor: pointer; transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease; }
+    .appointment-card:hover, .appointment-card:focus-visible { border-color: var(--orange); background: var(--cream); box-shadow: 0 0 0 2px #f7922f24; }
+    .appointment-card:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
+    .appointment-open-hint { display: block; margin-top: 8px; color: var(--orange-deep); font-size: 11px; font-weight: 700; }
+    .followup-dialog { width: min(620px, calc(100vw - 32px)); max-height: min(82vh, 760px); overflow: auto; padding: 0; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); background: #fff; box-shadow: 0 18px 55px #53361c33; }
+    .followup-dialog::backdrop { background: #33241a80; }
+    .followup-dialog-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line); background: #fff; }
+    .followup-dialog-header h2 { margin: 0; font: 500 25px/1.2 var(--display); }
+    .followup-dialog-close { width: 36px; height: 36px; flex: 0 0 36px; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); background: #fff; font-size: 20px; cursor: pointer; }
+    .followup-dialog-close:hover { color: var(--orange-deep); background: var(--cream); }
+    .followup-dialog-content { display: grid; gap: 16px; padding: 20px; }
+    .followup-dialog-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; }
+    .followup-dialog-meta div { min-width: 0; }
+    .followup-dialog-meta dt { color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .followup-dialog-meta dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+    .followup-dialog-section { min-width: 0; }
+    .followup-dialog-section h3 { margin: 0 0 7px; font: 500 19px/1.2 var(--display); }
+    .followup-dialog-section > p { margin: 0; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+    .followup-dialog-section label { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 700; }
+    .followup-dialog-section textarea { min-height: 74px; }
+    .followup-dialog-actions { margin-top: 14px; }
+    .followup-dialog-save-status { min-height: 1.5em; margin: 8px 0 0; color: var(--green); font-size: 11px; }
+    @media (max-width: 480px) { .followup-dialog-meta { grid-template-columns: 1fr; } }
+    .patient-section > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; }
+    .patient-section > summary::-webkit-details-marker { display: none; }
+    .patient-section > summary h3 { margin: 0; }
+    .patient-section > summary::after { width: 9px; height: 9px; flex: 0 0 9px; border-right: 2px solid var(--orange-deep); border-bottom: 2px solid var(--orange-deep); content: ""; transform: rotate(45deg); transition: transform .15s ease; }
+    .patient-section:not([open]) > summary::after { transform: rotate(-45deg); }
+    .patient-section[open] > summary { margin-bottom: 12px; }
     .note { border-radius: 12px; padding: 14px 16px; background: var(--cream); color: var(--muted); font-size: 12px; }
     .notice { position: fixed; right: 18px; bottom: 18px; z-index: 4; max-width: min(420px, calc(100vw - 36px)); padding: 12px 16px; border-radius: 12px; color: #fff; background: var(--green); box-shadow: 0 6px 22px #0002; }
     .notice.error { background: var(--red); }
@@ -168,15 +199,30 @@
       .content { padding-top: 24px; }
       .topbar { padding-block: 12px; }
     }
+    @page { margin: 15mm; }
     @media print {
-      body { background: #fff; }
-      .login-screen, .sidebar, .topbar, .notice, .no-print { display: none !important; }
+      html, body { color: #222; background: #fff; font: 10pt/1.45 Arial, Helvetica, sans-serif; }
+      .login-screen, .sidebar, .topbar, .notice, .no-print, .followup-dialog { display: none !important; }
       .app, .app-shell, .workspace { display: block !important; min-height: 0; }
-      .content { width: 100%; padding: 0; }
-      .page-heading { margin-bottom: 16px; }
-      .card { break-inside: auto; box-shadow: none; }
-      .item-card { break-inside: avoid; box-shadow: none; }
-      .detail-back { display: none; }
+      .content { width: 100%; max-width: none; margin: 0; padding: 0; }
+      .page-heading { margin-bottom: 14px; }
+      .detail-back, .page-back { display: none !important; }
+      #content.print-summary { color: #222; font: 10pt/1.45 Arial, Helvetica, sans-serif; }
+      #content.print-summary > .page-heading { display: block; padding-bottom: 9px; border-bottom: 1px solid #999; }
+      #content.print-summary .eyebrow { color: #444; font-size: 8pt; letter-spacing: .08em; }
+      #content.print-summary h2 { margin: 5px 0; font: 700 22pt/1.15 Arial, Helvetica, sans-serif; }
+      #content.print-summary .page-heading p { margin: 4px 0 0; color: #444; font: 10pt/1.4 Arial, Helvetica, sans-serif; }
+      #content.print-summary > .card { margin: 12px 0 0 !important; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; break-inside: auto; }
+      #content.print-summary > .patient-section > summary { margin: 0; cursor: default; }
+      #content.print-summary > .patient-section > summary::after { display: none; }
+      #content.print-summary > .patient-section > summary h3 { margin: 0 0 7px; padding-bottom: 4px; border-bottom: 1px solid #ccc; font: 700 12pt/1.3 Arial, Helvetica, sans-serif; }
+      #content.print-summary .two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; }
+      #content.print-summary .stack { gap: 5px; }
+      #content.print-summary .item-card { padding: 5px 0; border: 0; border-bottom: 1px solid #e1e1e1; border-radius: 0; background: transparent; box-shadow: none; break-inside: avoid; }
+      #content.print-summary .item-card h4 { margin: 0 0 2px; color: #444; font: 700 9pt/1.3 Arial, Helvetica, sans-serif; }
+      #content.print-summary .item-card p { color: #222; font: 10pt/1.35 Arial, Helvetica, sans-serif; overflow-wrap: anywhere; }
+      #content.print-summary .pill { padding: 0; border: 0; color: #333 !important; background: transparent !important; font: 9pt Arial, Helvetica, sans-serif; }
+      #content.print-summary .empty { padding: 8px 0; text-align: left; }
     }
   </style>
 </head>
@@ -190,16 +236,22 @@
       <form id="loginForm">
         <div class="field" style="margin-bottom:13px">
           <label for="loginEmail">Correo electrónico</label>
-          <input id="loginEmail" type="email" autocomplete="username" value="nutri@espacio.com" required>
+          <input id="loginEmail" type="email" autocomplete="username" required>
         </div>
         <div class="field">
-          <label for="loginPassword">Contraseña de demo</label>
-          <input id="loginPassword" type="password" autocomplete="current-password" value="demo1234" required>
+          <label for="loginPassword">Contraseña</label>
+          <input id="loginPassword" type="password" autocomplete="current-password" minlength="6" required>
         </div>
-        <button class="btn solid" type="submit" style="width:100%;margin-top:19px">Entrar al espacio</button>
+        <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
+        <button class="btn solid auth-action" type="submit" style="width:100%;margin-top:19px">Entrar al espacio</button>
       </form>
-      <div class="demo-hint"><strong>Acceso de demostración</strong><br>nutri@espacio.com · demo1234</div>
-      <p class="privacy-note">Prototipo local: no es un sistema de autenticación ni una historia clínica segura. Usa solo datos ficticios; no ingreses información real de pacientes.</p>
+      <div class="field" style="margin-top:13px">
+        <label for="registerName">Nombre profesional (para crear una cuenta)</label>
+        <input id="registerName" type="text" autocomplete="name">
+      </div>
+      <button class="btn auth-action" id="createAccountButton" type="button" style="width:100%;margin-top:10px">Crear cuenta</button>
+      <div class="demo-hint" id="firebaseSetupNotice" hidden></div>
+      <p class="privacy-note">El acceso usa Firebase. Configura y publica las reglas de Firestore antes de guardar información de pacientes.</p>
     </div>
   </section>
 
@@ -208,7 +260,7 @@
       <aside class="sidebar">
         <div class="sidebar-brand">
           <div class="brand-mark" aria-hidden="true">E</div>
-          <div><strong>Espacio Nutricionista</strong><small>GESTIÓN DE CONSULTA · DEMO</small></div>
+          <div><strong>Espacio Nutricionista</strong><small>GESTIÓN DE CONSULTA</small></div>
         </div>
         <div class="nav-label">Consultorio</div>
         <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-expanded="false" aria-controls="primaryNav">☰ <span>Menú</span></button>
@@ -221,7 +273,7 @@
           <button class="nav-button" data-view="seguimiento">Seguimiento</button>
         </nav>
         <div class="sidebar-foot">
-          <p>Sesión de demostración · datos en este navegador</p>
+          <p>Datos privados de tu cuenta Firebase</p>
           <button class="logout" id="logoutButton" type="button"><span class="logout-full">Cerrar sesión</span><span class="logout-short">Salir</span></button>
         </div>
       </aside>
@@ -235,8 +287,19 @@
     </div>
   </div>
   <div id="noticeRoot" aria-live="polite"></div>
-  <script>
-    const STORAGE_KEY = "espacio-nutricionista-demo-v1";
+  <dialog class="followup-dialog" id="followupDialog" aria-labelledby="followupDialogTitle">
+    <div class="followup-dialog-header">
+      <h2 id="followupDialogTitle">Detalle de la cita</h2>
+      <button class="followup-dialog-close" type="button" data-close-followup-dialog aria-label="Cerrar detalle">×</button>
+    </div>
+    <div class="followup-dialog-content" id="followupDialogContent"></div>
+  </dialog>
+  <script type="module">
+    import { onAuthStateChanged } from "firebase/auth";
+    import { auth, firebaseConfigured, missingFirebaseSettings } from "/src/firebase/config.js";
+    import { getAuthErrorMessage, register, signIn, signOutUser } from "/src/firebase/authService.js";
+    import { commitPortalChanges, ensureUserProfile, loadPortalData, newRecordId } from "/src/services/portalDataService.js";
+
     const STATUSES = ["Pendiente", "Realizada", "Reprogramar"];
     const today = new Date();
     function localDateKey(date) {
@@ -247,81 +310,14 @@
       date.setDate(date.getDate() + days);
       return localDateKey(date);
     };
-    const demoPatients = [
-      "Valeria Ríos", "Andrés Molina", "Camila Duarte", "Mateo Salazar", "Lucía Herrera",
-      "Daniela Pardo", "Santiago León", "Mariana Cruz", "Nicolás Vega", "Isabella Torres",
-      "Samuel Cárdenas", "Gabriela Mejía", "Tomás Navarro", "Juliana Castro", "Emilio Vargas",
-      "Paula Mendoza", "Felipe Rojas", "Renata Silva", "Julián Romero", "Elena Fuentes"
-    ].map((name, index) => ({
-      id: `p-demo-extra-${index + 1}`,
-      name,
-      birthDate: `${1970 + (index * 11) % 35}-${String(index % 12 + 1).padStart(2, "0")}-${String(index % 27 + 1).padStart(2, "0")}`,
-      email: `paciente${index + 1}@demo.test`,
-      schedule: "Dato ficticio de demostración.",
-      conditions: "Sin datos clínicos reales.",
-      familyHistory: "Pendiente de evaluación.",
-      surgeries: "Sin datos registrados.",
-      childrenBirths: "Sin datos registrados.",
-      eatingMode: "Pendiente de evaluación.",
-      dislikes: "Sin datos registrados.",
-      allergies: "Pendiente de evaluación.",
-      createdAt: new Date().toISOString()
-    }));
-    const demoAppointmentOffsets = [-7, -2, 0, 0, 1, 2, 3, 4, 5, 7, 9, 12, 14, 16, 20, 22, 25, 30, 35, 40];
-    const demoFollowups = demoPatients.map((patient, index) => ({
-      id: `f-demo-extra-${index + 1}`,
-      patientId: patient.id,
-      date: dateAfter(demoAppointmentOffsets[index]),
-      topic: "Cita de demostración",
-      notes: "Cita ficticia para probar el calendario; no corresponde a una persona real.",
-      status: "Pendiente"
-    }));
-    const seed = {
-      patients: [{
-        id: "p-demo",
-        name: "Paciente de ejemplo",
-        birthDate: "1992-06-14",
-        email: "ejemplo@correo.test",
-        schedule: "Trabajo de 9:00 a 17:00; suele cenar temprano.",
-        conditions: "Sin datos clínicos reales (registro ficticio).",
-        familyHistory: "Pendiente de conversar.",
-        surgeries: "Ninguna indicada.",
-        childrenBirths: "No aplica / por conversar.",
-        eatingMode: "Realiza tres comidas la mayoría de los días.",
-        dislikes: "Ejemplo: aceitunas.",
-        allergies: "Por confirmar.",
-        createdAt: new Date().toISOString()
-      }, ...demoPatients],
-      recipes: [
-        { id: "r-demo-1", name: "Avena con fruta", category: "Desayuno", ingredients: "Avena, leche o bebida elegida, fruta de temporada.", instructions: "Cocinar la avena y servir con fruta. Ajustar ingredientes y porciones según indicación profesional." },
-        { id: "r-demo-2", name: "Ensalada de legumbres", category: "Almuerzo", ingredients: "Legumbres cocidas, tomate, pepino, hojas verdes y aderezo al gusto.", instructions: "Mezclar los ingredientes y refrigerar hasta servir. Revisar tolerancias individuales." }
-      ],
-      exercises: [
-        { id: "e-demo-1", name: "Caminata", frequency: "Según tolerancia y recomendación profesional.", notes: "Ejemplo de actividad; adaptar a la condición y preferencias de cada persona." }
-      ],
-      plans: [],
-      followups: [{ id: "f-demo-1", patientId: "p-demo", date: dateAfter(3), topic: "Cita de seguimiento inicial", notes: "Ejemplo de seguimiento ficticio.", status: "Pendiente" }, ...demoFollowups]
-    };
-    const clone = value => JSON.parse(JSON.stringify(value));
-    const DEMO_FIXTURES_KEY = `${STORAGE_KEY}-fixtures`;
-    const DEMO_FIXTURES_VERSION = "v1";
-    const saved = localStorage.getItem(STORAGE_KEY);
-    const data = saved ? JSON.parse(saved) : clone(seed);
-    if (!saved) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      localStorage.setItem(DEMO_FIXTURES_KEY, DEMO_FIXTURES_VERSION);
-    } else if (localStorage.getItem(DEMO_FIXTURES_KEY) !== DEMO_FIXTURES_VERSION && data.patients.some(item => item.id === "p-demo")) {
-      const patientIds = new Set(data.patients.map(item => item.id));
-      const followupIds = new Set(data.followups.map(item => item.id));
-      data.patients.push(...demoPatients.filter(item => !patientIds.has(item.id)));
-      data.followups.push(...demoFollowups.filter(item => !followupIds.has(item.id)));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      localStorage.setItem(DEMO_FIXTURES_KEY, DEMO_FIXTURES_VERSION);
-    }
-
     const loginScreen = document.getElementById("loginScreen");
     const app = document.getElementById("app");
     const content = document.getElementById("content");
+    const emptyWorkspace = () => ({ patients: [], recipes: [], exercises: [], plans: [], followups: [] });
+    const authMessage = document.getElementById("authMessage");
+    let data = emptyWorkspace();
+    let currentUser = null;
+    let authStateVersion = 0;
     let activeView = "inicio";
     let selectedPatientId = "";
     let calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -333,9 +329,6 @@
       return String(value == null ? "" : value).replace(/[&<>"']/g, char => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       })[char]);
-    }
-    function persist() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     }
     function flash(message, error) {
       const root = document.getElementById("noticeRoot");
@@ -373,7 +366,9 @@
     }
     function draw() {
       const views = { inicio: dashboard, pacientes: patientsPage, pacienteDetalle: patientDetailPage, recetas: recipesPage, ejercicios: exercisesPage, planes: plansPage, seguimiento: followupsPage };
-      content.innerHTML = (views[activeView] || dashboard)();
+      const markup = (views[activeView] || dashboard)();
+      content.classList.toggle("print-summary", activeView === "pacienteDetalle");
+      content.innerHTML = markup;
     }
     function calendarView() {
       const year = calendarMonth.getFullYear();
@@ -402,7 +397,7 @@
       return `<div class="grid calendar-dashboard"><section class="card"><div class="calendar-heading"><h3>Calendario de citas</h3><div class="calendar-month-controls"><button class="calendar-arrow" type="button" data-calendar-action="previous" aria-label="Mes anterior">‹</button><strong>${esc(calendarMonth.toLocaleDateString("es", { month: "long", year: "numeric" }))}</strong><button class="calendar-arrow" type="button" data-calendar-action="next" aria-label="Mes siguiente">›</button></div></div><div class="calendar-grid" role="group" aria-label="Calendario mensual">${weekdays.map(day => `<span class="calendar-weekday">${day}</span>`).join("")}${dayButtons}</div><p class="calendar-legend">Selecciona un día para consultar sus citas. Los números indican cuántas hay.</p></section><section class="card"><div class="agenda-section"><h3>Citas del ${esc(selectedDate.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" }))}</h3>${selectedAppointments.length ? selectedAppointments.map(appointmentCard).join("") : empty("No hay citas para este día.")}</div><div class="agenda-section"><h4>Próximas citas</h4>${upcoming.length ? upcoming.map(appointmentCard).join("") : empty("No hay próximas citas.")}</div></section></div>`;
     }
     function dashboard() {
-      return `${heading("Resumen de consulta", "Tu espacio de trabajo", "")}<section class="quick-actions" aria-label="Accesos rápidos"><h3>Accesos rápidos</h3><button class="btn solid" data-view="seguimiento" data-open-form="followup">＋ Agendar cita</button><button class="btn" data-view="pacientes" data-open-form="patient">＋ Registrar paciente</button><button class="btn" data-view="pacientes">Ver pacientes</button></section>${calendarView()}<p class="note" style="margin-top:16px">Este borrador guarda los datos solo en el almacenamiento local de este navegador. No lo uses para historias clínicas reales.</p>`;
+      return `${heading("Resumen de consulta", "Tu espacio de trabajo", "")}<section class="quick-actions" aria-label="Accesos rápidos"><h3>Accesos rápidos</h3><button class="btn solid" data-view="seguimiento" data-open-form="followup">＋ Agendar cita</button><button class="btn" data-view="pacientes" data-open-form="patient">＋ Registrar paciente</button><button class="btn" data-view="pacientes">Ver pacientes</button></section>${calendarView()}<p class="note" style="margin-top:16px">Antes de guardar datos reales, confirma la región del proyecto Firebase, publica estas reglas de Firestore y revisa los requisitos de privacidad aplicables.</p>`;
     }
     function patientsPage() {
       const selected = data.patients.find(item => item.id === selectedPatientId) || data.patients[0];
@@ -446,7 +441,56 @@
         const exercise = data.exercises.find(item => item.id === id);
         return exercise ? `${exercise.name}${exercise.frequency ? ` · ${exercise.frequency}` : ""}${exercise.notes ? ` · ${exercise.notes}` : ""}` : "Actividad eliminada";
       }).join("; ") || "Ninguna indicada";
-      return `<div class="detail-back no-print"><button class="btn subtle" type="button" data-back-patients>← Volver a pacientes</button></div>${heading("Ficha del paciente", patient.name, `${patient.email || "Sin correo"} · Nacimiento: ${formatDate(patient.birthDate)}`, `<div class="toolbar no-print"><button class="btn danger" type="button" data-delete-patient="${esc(patient.id)}">Eliminar paciente</button><button class="btn solid" type="button" data-print-summary>Imprimir / Guardar PDF</button></div>`)}<section class="card"><h3>Historial clínico</h3><div class="grid two-col">${fields.map(([label, value]) => `<article class="item-card"><h4>${esc(label)}</h4><p>${esc(value || "Sin información registrada")}</p></article>`).join("")}</div></section><section class="card" style="margin-top:16px"><h3>Citas y seguimientos (${patientFollowups.length})</h3>${patientFollowups.length ? `<div class="stack">${patientFollowups.map(item => `<article class="item-card"><div class="item-meta"><h4>${esc(item.topic || "Seguimiento")}</h4><span class="pill ${statusClass(item.status)}">${esc(item.date > dateAfter(0) ? "Próxima" : "Pasada")} · ${esc(item.status || "Pendiente")}</span></div><p><strong>Fecha:</strong> ${esc(formatDate(item.date))}</p><p style="margin-top:6px"><strong>Notas:</strong> ${esc(item.notes || "Sin notas registradas")}</p></article>`).join("")}</div>` : empty("Todavía no hay citas registradas para este paciente.")}</section><section class="card" style="margin-top:16px"><h3>Planes recomendados (${patientPlans.length})</h3>${patientPlans.length ? `<div class="stack">${patientPlans.map(plan => `<article class="item-card"><div class="item-meta"><h4>Plan del ${esc(formatDate(plan.date))}</h4></div><p><strong>Recetas:</strong> ${esc(recipesFor(plan))}</p><p style="margin-top:6px"><strong>Ejercicios / actividades:</strong> ${esc(exercisesFor(plan))}</p><p style="margin-top:6px"><strong>Notas:</strong> ${esc(plan.notes || "Sin notas registradas")}</p></article>`).join("")}</div>` : empty("Todavía no hay planes recomendados para este paciente.")}</section>`;
+      const appointmentCards = patientFollowups.map(item => `
+        <article class="item-card appointment-card" role="button" tabindex="0" aria-haspopup="dialog"
+          aria-label="Ver detalle de ${esc(item.topic || "Seguimiento")} del ${esc(formatDate(item.date))}"
+          data-followup-detail="${esc(item.id)}">
+          <div class="item-meta"><h4>${esc(item.topic || "Seguimiento")}</h4><span class="pill ${statusClass(item.status)}">${esc(item.date > dateAfter(0) ? "Próxima" : "Pasada")} · ${esc(item.status || "Pendiente")}</span></div>
+          <p><strong>Fecha:</strong> ${esc(formatDate(item.date))}</p>
+          <p style="margin-top:6px"><strong>Anotaciones:</strong> <span data-followup-notes>${esc(item.notes || "Sin anotaciones registradas")}</span></p>
+          <span class="appointment-open-hint">Ver detalles de la cita</span>
+        </article>`).join("");
+      const planCards = patientPlans.map(plan => `
+        <article class="item-card">
+          <div class="item-meta"><h4>Plan del ${esc(formatDate(plan.date))}</h4></div>
+          <p><strong>Recetas:</strong> ${esc(recipesFor(plan))}</p>
+          <p style="margin-top:6px"><strong>Ejercicios / actividades:</strong> ${esc(exercisesFor(plan))}</p>
+          <p style="margin-top:6px"><strong>Notas:</strong> ${esc(plan.notes || "Sin notas registradas")}</p>
+        </article>`).join("");
+      return `<div class="detail-back no-print"><button class="btn subtle" type="button" data-back-patients>← Volver a pacientes</button></div>
+        ${heading("Ficha del paciente", patient.name, `${patient.email || "Sin correo"} · Nacimiento: ${formatDate(patient.birthDate)}`, `<div class="toolbar no-print"><button class="btn danger" type="button" data-delete-patient="${esc(patient.id)}">Eliminar paciente</button><button class="btn solid" type="button" data-print-summary>Imprimir / Guardar PDF</button></div>`)}
+        <details class="card patient-section" open><summary><h3>Historial clínico</h3></summary><div class="grid two-col">${fields.map(([label, value]) => `<article class="item-card"><h4>${esc(label)}</h4><p>${esc(value || "Sin información registrada")}</p></article>`).join("")}</div></details>
+        <details class="card patient-section" style="margin-top:16px" open><summary><h3>Citas y seguimientos (${patientFollowups.length})</h3></summary>${patientFollowups.length ? `<div class="stack">${appointmentCards}</div>` : empty("Todavía no hay citas registradas para este paciente.")}</details>
+        <details class="card patient-section" style="margin-top:16px" open><summary><h3>Planes recomendados (${patientPlans.length})</h3></summary>${patientPlans.length ? `<div class="stack">${planCards}</div>` : empty("Todavía no hay planes recomendados para este paciente.")}</details>`;
+    }
+    function showFollowupDetails(followupId) {
+      const followup = data.followups.find(item => item.id === followupId);
+      if (!followup) {
+        flash("No se encontró el detalle de esta cita.", true);
+        return;
+      }
+      const matchingPlans = data.plans.filter(plan => plan.patientId === followup.patientId && plan.date === followup.date);
+      const matchingPlanCards = matchingPlans.map(plan => {
+        const recipes = (plan.recipeIds || []).map(id => data.recipes.find(item => item.id === id)?.name || "Receta eliminada").join(", ") || "Ninguna indicada";
+        const exercises = (plan.exerciseIds || []).map(id => data.exercises.find(item => item.id === id)?.name || "Actividad eliminada").join(", ") || "Ninguna indicada";
+        return `<article class="item-card"><h4>Plan del ${esc(formatDate(plan.date))}</h4><p><strong>Recetas:</strong> ${esc(recipes)}</p><p style="margin-top:6px"><strong>Ejercicios / actividades:</strong> ${esc(exercises)}</p><p style="margin-top:6px"><strong>Notas:</strong> ${esc(plan.notes || "Sin notas registradas")}</p></article>`;
+      }).join("");
+      const dialogContent = document.getElementById("followupDialogContent");
+      dialogContent.innerHTML = `
+        <dl class="followup-dialog-meta">
+          <div><dt>Paciente</dt><dd>${esc(patientName(followup.patientId))}</dd></div>
+          <div><dt>Fecha</dt><dd>${esc(formatDate(followup.date))}</dd></div>
+          <div><dt>Motivo</dt><dd>${esc(followup.topic || "Seguimiento")}</dd></div>
+          <div><dt>Estado</dt><dd>${esc(followup.status || "Pendiente")}</dd></div>
+        </dl>
+        <form class="stack" data-form="followup-detail" data-followup-id="${esc(followup.id)}">
+          <section class="followup-dialog-section"><label for="followupDetailNotes">Anotaciones</label><textarea id="followupDetailNotes" name="notes" rows="4" placeholder="Registra la evolución y observaciones de esta cita">${esc(followup.notes || "")}</textarea></section>
+          <section class="followup-dialog-section"><label for="followupDetailPlanChanges">Cambios o adiciones al plan</label><textarea id="followupDetailPlanChanges" name="planChanges" rows="4" placeholder="Describe cambios realizados o elementos agregados">${esc(followup.planChanges || "")}</textarea></section>
+          <div class="form-actions followup-dialog-actions"><button class="btn solid" type="submit">Guardar anotaciones</button></div>
+          <p class="followup-dialog-save-status" data-followup-save-status role="status" aria-live="polite"></p>
+        </form>
+        <section class="followup-dialog-section"><h3>Planes registrados en esta fecha</h3>${matchingPlanCards ? `<div class="stack">${matchingPlanCards}</div>` : "<p>No hay planes registrados con la misma fecha de esta cita.</p>"}</section>`;
+      document.getElementById("followupDialog").showModal();
     }
     function statusClass(status) { return status === "Realizada" ? "done" : status === "Reprogramar" ? "reschedule" : "pending"; }
     function recipesPage() {
@@ -460,32 +504,150 @@
     }
     function followupsPage() {
       const ordered = [...data.followups].sort((a, b) => a.date.localeCompare(b.date));
-      return `${heading("Citas y evolución", "Seguimiento", "Programa citas, deja notas de evolución y actualiza su estado.")}<details class="form-card" data-form-details="followup"><summary>＋ Agregar cita / seguimiento</summary><form data-form="followup"><div class="form-grid"><div class="field"><label for="followupPatient">Paciente *</label><select id="followupPatient" name="patientId" data-appointment-patient required>${patientOptions(selectedPatientId)}<option value="__new__">＋ Nuevo paciente</option></select></div><div class="field"><label>Fecha *</label><input name="date" type="date" value="${dateAfter(0)}" required></div><div class="field"><label>Motivo o tema</label><input name="topic" placeholder="Ej. Control mensual"></div><div class="field"><label>Estado inicial</label><select name="status">${STATUSES.map(s => `<option>${s}</option>`).join("")}</select></div><fieldset class="form-grid new-patient-fields" data-new-patient-fields disabled hidden><legend>Ficha clínica del nuevo paciente</legend><p class="note field full">Al guardar, se crearán el paciente y su primera cita. Completa ahora la ficha o deja los datos clínicos pendientes para la consulta.</p><div class="field"><label>Nombre y apellido *</label><input name="newPatientName" required disabled></div><div class="field"><label>Fecha de nacimiento *</label><input name="newPatientBirthDate" type="date" required disabled></div><div class="field"><label>Correo electrónico</label><input name="newPatientEmail" type="email" disabled></div><div class="field"><label>Horario diario</label><textarea name="newPatientSchedule" disabled></textarea></div><div class="field"><label>Enfermedades / condiciones</label><textarea name="newPatientConditions" disabled></textarea></div><div class="field"><label>Antecedentes familiares</label><textarea name="newPatientFamilyHistory" disabled></textarea></div><div class="field"><label>Cirugías</label><textarea name="newPatientSurgeries" disabled></textarea></div><div class="field"><label>Hijos y nacimientos</label><textarea name="newPatientChildrenBirths" disabled></textarea></div><div class="field"><label>Modo de comer / rutina alimentaria</label><textarea name="newPatientEatingMode" disabled></textarea></div><div class="field"><label>Alimentos que no le gustan</label><textarea name="newPatientDislikes" disabled></textarea></div><div class="field full"><label>Alergias o intolerancias</label><textarea name="newPatientAllergies" disabled></textarea></div></fieldset><div class="field full"><label>Notas de la cita / actualización</label><textarea name="notes" placeholder="Registrar observaciones de seguimiento"></textarea></div></div><div class="form-actions"><button class="btn solid">Guardar seguimiento</button></div></form></details><section class="card"><h3>Historial de seguimiento (${ordered.length})</h3>${ordered.length ? `<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Paciente / tema</th><th>Notas</th><th>Estado</th><th></th></tr></thead><tbody>${ordered.map(item => `<tr><td>${esc(formatDate(item.date))}</td><td><strong>${esc(patientName(item.patientId))}</strong><small>${esc(item.topic || "Seguimiento")}</small></td><td>${esc(item.notes || "—")}</td><td><select aria-label="Actualizar estado" data-status-id="${esc(item.id)}">${STATUSES.map(status => `<option${item.status === status ? " selected" : ""}>${status}</option>`).join("")}</select></td><td><button class="btn danger" type="button" data-delete-followup="${esc(item.id)}">Eliminar</button></td></tr>`).join("")}</tbody></table></div>` : empty("Todavía no hay citas registradas.")}</section>`;
+      return `${heading("Citas y evolución", "Seguimiento", "Programa citas, deja notas de evolución y actualiza su estado.")}
+        <details class="form-card" data-form-details="followup">
+          <summary>＋ Agregar cita / seguimiento</summary>
+          <form data-form="followup">
+            <div class="form-grid">
+              <div class="field"><label for="followupPatient">Paciente *</label><select id="followupPatient" name="patientId" data-appointment-patient required>${patientOptions(selectedPatientId)}<option value="__new__">＋ Nuevo paciente</option></select></div>
+              <div class="field"><label for="followupDate">Fecha *</label><input id="followupDate" name="date" type="date" value="${dateAfter(0)}" required></div>
+              <div class="field"><label for="followupTopic">Motivo o tema</label><input id="followupTopic" name="topic" placeholder="Ej. Control mensual"></div>
+              <div class="field"><label for="followupStatus">Estado inicial</label><select id="followupStatus" name="status">${STATUSES.map(status => `<option>${status}</option>`).join("")}</select></div>
+              <fieldset class="form-grid new-patient-fields" data-new-patient-fields disabled hidden>
+                <legend>Ficha clínica del nuevo paciente</legend>
+                <p class="note field full">Al guardar, se crearán el paciente y su primera cita. Completa ahora la ficha o deja los datos clínicos pendientes para la consulta.</p>
+                <div class="field"><label>Nombre y apellido *</label><input name="newPatientName" required disabled></div>
+                <div class="field"><label>Fecha de nacimiento *</label><input name="newPatientBirthDate" type="date" required disabled></div>
+                <div class="field"><label>Correo electrónico</label><input name="newPatientEmail" type="email" disabled></div>
+                <div class="field"><label>Horario diario</label><textarea name="newPatientSchedule" disabled></textarea></div>
+                <div class="field"><label>Enfermedades / condiciones</label><textarea name="newPatientConditions" disabled></textarea></div>
+                <div class="field"><label>Antecedentes familiares</label><textarea name="newPatientFamilyHistory" disabled></textarea></div>
+                <div class="field"><label>Cirugías</label><textarea name="newPatientSurgeries" disabled></textarea></div>
+                <div class="field"><label>Hijos y nacimientos</label><textarea name="newPatientChildrenBirths" disabled></textarea></div>
+                <div class="field"><label>Modo de comer / rutina alimentaria</label><textarea name="newPatientEatingMode" disabled></textarea></div>
+                <div class="field"><label>Alimentos que no le gustan</label><textarea name="newPatientDislikes" disabled></textarea></div>
+                <div class="field full"><label>Alergias o intolerancias</label><textarea name="newPatientAllergies" disabled></textarea></div>
+              </fieldset>
+              <div class="field full"><label for="followupNotes">Notas de la cita / actualización</label><textarea id="followupNotes" name="notes" placeholder="Registrar observaciones de seguimiento"></textarea></div>
+              <div class="field full"><label for="followupPlanChanges">Cambios o elementos agregados al plan</label><textarea id="followupPlanChanges" name="planChanges" placeholder="Anota los cambios o elementos agregados durante esta cita"></textarea></div>
+            </div>
+            <div class="form-actions"><button class="btn solid">Guardar seguimiento</button></div>
+          </form>
+        </details>
+        <section class="card"><h3>Historial de seguimiento (${ordered.length})</h3>${ordered.length ? `<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Paciente / tema</th><th>Notas</th><th>Estado</th><th></th></tr></thead><tbody>${ordered.map(item => `<tr><td>${esc(formatDate(item.date))}</td><td><strong>${esc(patientName(item.patientId))}</strong><small>${esc(item.topic || "Seguimiento")}</small></td><td>${esc(item.notes || "—")}</td><td><select aria-label="Actualizar estado" data-status-id="${esc(item.id)}">${STATUSES.map(status => `<option${item.status === status ? " selected" : ""}>${status}</option>`).join("")}</select></td><td><button class="btn danger" type="button" data-delete-followup="${esc(item.id)}">Eliminar</button></td></tr>`).join("")}</tbody></table></div>` : empty("Todavía no hay citas registradas.")}</section>`;
     }
 
-    document.getElementById("loginForm").addEventListener("submit", event => {
-      event.preventDefault();
-      const email = document.getElementById("loginEmail").value.trim().toLowerCase();
-      const password = document.getElementById("loginPassword").value;
-      if (email !== "nutri@espacio.com" || password !== "demo1234") {
-        flash("Correo o contraseña de demo incorrectos.", true);
-        return;
+    const firebaseSetupNotice = document.getElementById("firebaseSetupNotice");
+    const loginForm = document.getElementById("loginForm");
+    const todayLabel = document.getElementById("todayLabel");
+    if (!firebaseConfigured) {
+      firebaseSetupNotice.hidden = false;
+      firebaseSetupNotice.innerHTML = `<strong>Falta configurar Firebase.</strong><br>Completa estas variables en Netlify y en tu archivo .env.local:<br><small>${esc(missingFirebaseSettings.join(", "))}</small>`;
+      document.querySelectorAll(".auth-action").forEach(button => { button.disabled = true; });
+    } else {
+      onAuthStateChanged(auth, async user => {
+        const requestVersion = ++authStateVersion;
+        if (!user) {
+          currentUser = null;
+          data = emptyWorkspace();
+          app.style.display = "none";
+          loginScreen.style.display = "grid";
+          return;
+        }
+
+        currentUser = user;
+        data = emptyWorkspace();
+        loginScreen.style.display = "none";
+        app.style.display = "block";
+        content.innerHTML = `<p class="muted">Cargando tus datos de Firebase…</p>`;
+        try {
+          await ensureUserProfile(user);
+          const userData = await loadPortalData(user.uid);
+          if (requestVersion !== authStateVersion) return;
+          data = userData;
+          todayLabel.textContent = today.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+          navTo("inicio");
+        } catch (error) {
+          if (requestVersion !== authStateVersion) return;
+          currentUser = null;
+          app.style.display = "none";
+          loginScreen.style.display = "grid";
+          authMessage.textContent = "No se pudieron cargar los datos. Revisa la conexión y las reglas de Firestore.";
+          try {
+            await signOutUser();
+          } catch (signOutError) {
+            console.error("No se pudo cerrar la sesión después de un error al cargar datos:", signOutError);
+          }
+          console.error("Error cargando el espacio de trabajo:", error);
+        }
+      });
+
+      loginForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        authMessage.textContent = "";
+        try {
+          await signIn(
+            document.getElementById("loginEmail").value.trim().toLowerCase(),
+            document.getElementById("loginPassword").value
+          );
+        } catch (error) {
+          authMessage.textContent = getAuthErrorMessage(error);
+        }
+      });
+
+      document.getElementById("createAccountButton").addEventListener("click", async () => {
+        if (!loginForm.reportValidity()) return;
+        authMessage.textContent = "";
+        try {
+          const user = await register(
+            document.getElementById("loginEmail").value.trim().toLowerCase(),
+            document.getElementById("loginPassword").value,
+            document.getElementById("registerName").value
+          );
+          await ensureUserProfile(user, document.getElementById("registerName").value);
+        } catch (error) {
+          authMessage.textContent = getAuthErrorMessage(error);
+        }
+      });
+    }
+
+    document.getElementById("logoutButton").addEventListener("click", async () => {
+      try {
+        await signOutUser();
+      } catch (error) {
+        flash(getAuthErrorMessage(error), true);
       }
-      loginScreen.style.display = "none";
-      app.style.display = "block";
-      document.getElementById("todayLabel").textContent = today.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-      navTo("inicio");
-    });
-    document.getElementById("logoutButton").addEventListener("click", () => {
-      app.style.display = "none";
-      loginScreen.style.display = "grid";
     });
     document.getElementById("mobileNavToggle").addEventListener("click", () => {
       mobileNavOpen = !mobileNavOpen;
       document.querySelector(".sidebar").classList.toggle("nav-open", mobileNavOpen);
       document.getElementById("mobileNavToggle").setAttribute("aria-expanded", String(mobileNavOpen));
     });
-    document.addEventListener("click", event => {
+    let patientSectionPrintState = null;
+    window.addEventListener("beforeprint", () => {
+      const sections = Array.from(content.querySelectorAll(".patient-section"));
+      if (!sections.length) return;
+      patientSectionPrintState = sections.map(section => section.open);
+      sections.forEach(section => { section.open = true; });
+    });
+    window.addEventListener("afterprint", () => {
+      if (!patientSectionPrintState) return;
+      content.querySelectorAll(".patient-section").forEach((section, index) => {
+        section.open = patientSectionPrintState[index];
+      });
+      patientSectionPrintState = null;
+    });
+    document.addEventListener("click", async event => {
+      if (event.target.closest("[data-close-followup-dialog]")) {
+        document.getElementById("followupDialog").close();
+        return;
+      }
+      if (event.target.id === "followupDialog") {
+        event.target.close();
+        return;
+      }
+      const followupCard = event.target.closest("[data-followup-detail]");
+      if (followupCard) { showFollowupDetails(followupCard.dataset.followupDetail); return; }
       if (event.target.closest("[data-back-patients]")) { navTo("pacientes"); return; }
       if (event.target.closest("[data-print-summary]")) { window.print(); return; }
       const calendarAction = event.target.closest("[data-calendar-action]");
@@ -514,27 +676,69 @@
       const deleteButton = event.target.closest("[data-delete-patient], [data-delete-recipe], [data-delete-exercise], [data-delete-plan], [data-delete-followup]");
       if (!deleteButton) return;
       if (!confirm("¿Quieres eliminar este registro? Esta acción no se puede deshacer.")) return;
-      if (deleteButton.dataset.deletePatient) {
-        const id = deleteButton.dataset.deletePatient;
-        data.patients = data.patients.filter(item => item.id !== id);
-        data.plans = data.plans.filter(item => item.patientId !== id);
-        data.followups = data.followups.filter(item => item.patientId !== id);
-        if (selectedPatientId === id) selectedPatientId = "";
-      } else if (deleteButton.dataset.deleteRecipe) {
-        const id = deleteButton.dataset.deleteRecipe;
-        data.recipes = data.recipes.filter(item => item.id !== id);
-        data.plans.forEach(plan => { plan.recipeIds = plan.recipeIds.filter(itemId => itemId !== id); });
-      } else if (deleteButton.dataset.deleteExercise) {
-        const id = deleteButton.dataset.deleteExercise;
-        data.exercises = data.exercises.filter(item => item.id !== id);
-        data.plans.forEach(plan => { plan.exerciseIds = plan.exerciseIds.filter(itemId => itemId !== id); });
-      } else if (deleteButton.dataset.deletePlan) data.plans = data.plans.filter(item => item.id !== deleteButton.dataset.deletePlan);
-      else if (deleteButton.dataset.deleteFollowup) data.followups = data.followups.filter(item => item.id !== deleteButton.dataset.deleteFollowup);
-      persist();
-      draw();
-      flash("Registro eliminado.");
+      try {
+        if (deleteButton.dataset.deletePatient) {
+          const id = deleteButton.dataset.deletePatient;
+          const relatedPlans = data.plans.filter(item => item.patientId === id);
+          const relatedFollowups = data.followups.filter(item => item.patientId === id);
+          await commitPortalChanges(currentUser.uid, {
+            remove: [
+              { type: "patients", id },
+              ...relatedPlans.map(item => ({ type: "plans", id: item.id })),
+              ...relatedFollowups.map(item => ({ type: "followups", id: item.id }))
+            ]
+          });
+          data.patients = data.patients.filter(item => item.id !== id);
+          data.plans = data.plans.filter(item => item.patientId !== id);
+          data.followups = data.followups.filter(item => item.patientId !== id);
+          if (selectedPatientId === id) selectedPatientId = "";
+        } else if (deleteButton.dataset.deleteRecipe) {
+          const id = deleteButton.dataset.deleteRecipe;
+          const affectedPlans = data.plans.filter(plan => (plan.recipeIds || []).includes(id));
+          await commitPortalChanges(currentUser.uid, {
+            remove: [{ type: "recipes", id }],
+            update: affectedPlans.map(plan => ({
+              type: "plans", id: plan.id,
+              data: { recipeIds: plan.recipeIds.filter(itemId => itemId !== id) }
+            }))
+          });
+          data.recipes = data.recipes.filter(item => item.id !== id);
+          affectedPlans.forEach(plan => { plan.recipeIds = plan.recipeIds.filter(itemId => itemId !== id); });
+        } else if (deleteButton.dataset.deleteExercise) {
+          const id = deleteButton.dataset.deleteExercise;
+          const affectedPlans = data.plans.filter(plan => (plan.exerciseIds || []).includes(id));
+          await commitPortalChanges(currentUser.uid, {
+            remove: [{ type: "exercises", id }],
+            update: affectedPlans.map(plan => ({
+              type: "plans", id: plan.id,
+              data: { exerciseIds: plan.exerciseIds.filter(itemId => itemId !== id) }
+            }))
+          });
+          data.exercises = data.exercises.filter(item => item.id !== id);
+          affectedPlans.forEach(plan => { plan.exerciseIds = plan.exerciseIds.filter(itemId => itemId !== id); });
+        } else if (deleteButton.dataset.deletePlan) {
+          const id = deleteButton.dataset.deletePlan;
+          await commitPortalChanges(currentUser.uid, { remove: [{ type: "plans", id }] });
+          data.plans = data.plans.filter(item => item.id !== id);
+        } else if (deleteButton.dataset.deleteFollowup) {
+          const id = deleteButton.dataset.deleteFollowup;
+          await commitPortalChanges(currentUser.uid, { remove: [{ type: "followups", id }] });
+          data.followups = data.followups.filter(item => item.id !== id);
+        }
+        draw();
+        flash("Registro eliminado.");
+      } catch (error) {
+        console.error("Error eliminando el registro:", error);
+        flash("No se pudo eliminar. Revisa la conexión y los permisos de Firestore.", true);
+      }
     });
-    document.addEventListener("change", event => {
+    document.addEventListener("keydown", event => {
+      const followupCard = event.target.closest("[data-followup-detail]");
+      if (!followupCard || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      showFollowupDetails(followupCard.dataset.followupDetail);
+    });
+    document.addEventListener("change", async event => {
       if (event.target.id === "patientSearch") { draw(); document.getElementById("patientSearch")?.focus(); return; }
       if (event.target.matches("[data-appointment-patient]")) {
         const newPatientFields = content.querySelector("[data-new-patient-fields]");
@@ -546,64 +750,121 @@
       }
       if (event.target.matches("[data-status-id]")) {
         const record = data.followups.find(item => item.id === event.target.dataset.statusId);
-        if (record) { record.status = event.target.value; persist(); draw(); flash("Estado de seguimiento actualizado."); }
+        if (record) {
+          const status = event.target.value;
+          try {
+            await commitPortalChanges(currentUser.uid, {
+              update: [{ type: "followups", id: record.id, data: { status } }]
+            });
+            record.status = status;
+            draw();
+            flash("Estado de seguimiento actualizado.");
+          } catch (error) {
+            console.error("Error actualizando el estado de la cita:", error);
+            draw();
+            flash("No se pudo actualizar el estado. Revisa la conexión y los permisos de Firestore.", true);
+          }
+        }
       }
     });
-    document.addEventListener("submit", event => {
+    document.addEventListener("submit", async event => {
       const form = event.target.closest("form[data-form]");
       if (!form) return;
       event.preventDefault();
       const values = new FormData(form);
       const value = name => String(values.get(name) || "").trim();
-      const id = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      let successMessage = "Cambios guardados en este navegador.";
-      if (form.dataset.form === "patient") {
-        const patient = {
-          id: id(), name: value("name"), birthDate: value("birthDate"), email: value("email"),
-          schedule: value("schedule"), conditions: value("conditions"), familyHistory: value("familyHistory"),
-          surgeries: value("surgeries"), childrenBirths: value("childrenBirths"), eatingMode: value("eatingMode"),
-          dislikes: value("dislikes"), allergies: value("allergies"), createdAt: new Date().toISOString()
-        };
-        data.patients.push(patient);
-        selectedPatientId = patient.id;
-        activeView = "pacientes";
-      } else if (form.dataset.form === "recipe") {
-        data.recipes.push({ id: id(), name: value("name"), category: value("category"), ingredients: value("ingredients"), instructions: value("instructions") });
-        activeView = "recetas";
-      } else if (form.dataset.form === "exercise") {
-        data.exercises.push({ id: id(), name: value("name"), frequency: value("frequency"), notes: value("notes") });
-        activeView = "ejercicios";
-      } else if (form.dataset.form === "plan") {
-        data.plans.push({
-          id: id(), patientId: value("patientId"), date: value("date"),
-          recipeIds: values.getAll("recipeIds"), exerciseIds: values.getAll("exerciseIds"), notes: value("notes")
-        });
-        activeView = "planes";
-      } else if (form.dataset.form === "followup") {
-        let patientId = value("patientId");
-        let topic = value("topic");
-        if (patientId === "__new__") {
-          const patient = {
-            id: id(), name: value("newPatientName"), birthDate: value("newPatientBirthDate"), email: value("newPatientEmail"),
-            schedule: value("newPatientSchedule"), conditions: value("newPatientConditions"), familyHistory: value("newPatientFamilyHistory"),
-            surgeries: value("newPatientSurgeries"), childrenBirths: value("newPatientChildrenBirths"), eatingMode: value("newPatientEatingMode"),
-            dislikes: value("newPatientDislikes"), allergies: value("newPatientAllergies"), createdAt: new Date().toISOString()
-          };
-          data.patients.push(patient);
-          patientId = patient.id;
-          selectedPatientId = patient.id;
-          topic = topic || "Primera consulta";
-          successMessage = "Paciente y primera cita creados correctamente.";
+      try {
+        if (form.dataset.form === "followup-detail") {
+          const followup = data.followups.find(item => item.id === form.dataset.followupId);
+          const saveStatus = form.querySelector("[data-followup-save-status]");
+          if (!followup) {
+            saveStatus.textContent = "No se encontró esta cita. Cierra el detalle y vuelve a abrirlo.";
+            return;
+          }
+          const notes = value("notes");
+          const planChanges = value("planChanges");
+          await commitPortalChanges(currentUser.uid, {
+            update: [{ type: "followups", id: followup.id, data: { notes, planChanges } }]
+          });
+          followup.notes = notes;
+          followup.planChanges = planChanges;
+          const appointmentCard = Array.from(content.querySelectorAll("[data-followup-detail]")).find(card => card.dataset.followupDetail === followup.id);
+          if (appointmentCard) appointmentCard.querySelector("[data-followup-notes]").textContent = notes || "Sin anotaciones registradas";
+          saveStatus.textContent = "Anotaciones y cambios del plan guardados.";
+          return;
         }
-        data.followups.push({
-          id: id(), patientId, date: value("date"), topic,
-          notes: value("notes"), status: value("status") || "Pendiente"
-        });
-        activeView = "seguimiento";
+
+        let successMessage = "Registro guardado en Firestore.";
+        if (form.dataset.form === "patient") {
+          const patient = {
+            id: newRecordId("patients"), name: value("name"), birthDate: value("birthDate"), email: value("email"),
+            schedule: value("schedule"), conditions: value("conditions"), familyHistory: value("familyHistory"),
+            surgeries: value("surgeries"), childrenBirths: value("childrenBirths"), eatingMode: value("eatingMode"),
+            dislikes: value("dislikes"), allergies: value("allergies")
+          };
+          await commitPortalChanges(currentUser.uid, { create: [{ type: "patients", id: patient.id, data: patient }] });
+          data.patients.push(patient);
+          selectedPatientId = patient.id;
+          activeView = "pacientes";
+        } else if (form.dataset.form === "recipe") {
+          const recipe = { id: newRecordId("recipes"), name: value("name"), category: value("category"), ingredients: value("ingredients"), instructions: value("instructions") };
+          await commitPortalChanges(currentUser.uid, { create: [{ type: "recipes", id: recipe.id, data: recipe }] });
+          data.recipes.push(recipe);
+          activeView = "recetas";
+        } else if (form.dataset.form === "exercise") {
+          const exercise = { id: newRecordId("exercises"), name: value("name"), frequency: value("frequency"), notes: value("notes") };
+          await commitPortalChanges(currentUser.uid, { create: [{ type: "exercises", id: exercise.id, data: exercise }] });
+          data.exercises.push(exercise);
+          activeView = "ejercicios";
+        } else if (form.dataset.form === "plan") {
+          const plan = {
+            id: newRecordId("plans"), patientId: value("patientId"), date: value("date"),
+            recipeIds: values.getAll("recipeIds"), exerciseIds: values.getAll("exerciseIds"), notes: value("notes")
+          };
+          await commitPortalChanges(currentUser.uid, { create: [{ type: "plans", id: plan.id, data: plan }] });
+          data.plans.push(plan);
+          activeView = "planes";
+        } else if (form.dataset.form === "followup") {
+          let patientId = value("patientId");
+          let patient = null;
+          let successCreates = [];
+          if (patientId === "__new__") {
+            patient = {
+              id: newRecordId("patients"), name: value("newPatientName"), birthDate: value("newPatientBirthDate"), email: value("newPatientEmail"),
+              schedule: value("newPatientSchedule"), conditions: value("newPatientConditions"), familyHistory: value("newPatientFamilyHistory"),
+              surgeries: value("newPatientSurgeries"), childrenBirths: value("newPatientChildrenBirths"), eatingMode: value("newPatientEatingMode"),
+              dislikes: value("newPatientDislikes"), allergies: value("newPatientAllergies")
+            };
+            patientId = patient.id;
+            successCreates = [{ type: "patients", id: patient.id, data: patient }];
+          }
+          const followup = {
+            id: newRecordId("followups"), patientId, date: value("date"),
+            topic: value("topic") || (patient ? "Primera consulta" : ""),
+            notes: value("notes"), planChanges: value("planChanges"), status: value("status") || "Pendiente"
+          };
+          await commitPortalChanges(currentUser.uid, {
+            create: [...successCreates, { type: "followups", id: followup.id, data: followup }]
+          });
+          if (patient) {
+            data.patients.push(patient);
+            selectedPatientId = patient.id;
+            successMessage = "Paciente y primera cita guardados en Firestore.";
+          }
+          data.followups.push(followup);
+          activeView = "seguimiento";
+        }
+        navTo(activeView);
+        flash(successMessage);
+      } catch (error) {
+        console.error("Error guardando datos en Firestore:", error);
+        const saveStatus = form.querySelector("[data-followup-save-status]");
+        if (saveStatus) {
+          saveStatus.textContent = "No se pudo guardar. Revisa la conexión y los permisos de Firestore.";
+        } else {
+          flash("No se pudo guardar. Revisa la conexión y los permisos de Firestore.", true);
+        }
       }
-      persist();
-      navTo(activeView);
-      flash(successMessage);
     });
   </script>
 </body>

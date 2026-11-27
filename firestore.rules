@@ -1,0 +1,67 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function owns(data) {
+      return signedIn() && data.ownerUid == request.auth.uid;
+    }
+
+    function canCreate() {
+      return owns(request.resource.data);
+    }
+
+    function canUpdate() {
+      return owns(resource.data)
+        && owns(request.resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.keys().hasOnly(["uid", "email", "displayName", "createdAt", "updatedAt"]);
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && resource.data.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.keys().hasOnly(["uid", "email", "displayName", "createdAt", "updatedAt"]);
+      allow delete: if false;
+    }
+
+    match /patients/{recordId} {
+      allow read, delete: if owns(resource.data);
+      allow create: if canCreate();
+      allow update: if canUpdate();
+    }
+
+    match /appointments/{recordId} {
+      allow read, delete: if owns(resource.data);
+      allow create: if canCreate();
+      allow update: if canUpdate();
+    }
+
+    match /plans/{recordId} {
+      allow read, delete: if owns(resource.data);
+      allow create: if canCreate();
+      allow update: if canUpdate();
+    }
+
+    match /recipes/{recordId} {
+      allow read, delete: if owns(resource.data);
+      allow create: if canCreate();
+      allow update: if canUpdate();
+    }
+
+    match /exercises/{recordId} {
+      allow read, delete: if owns(resource.data);
+      allow create: if canCreate();
+      allow update: if canUpdate();
+    }
+  }
+}
