@@ -11,8 +11,10 @@ Vite builds both pages for Netlify.
    the `VITE_FIREBASE_*` variables in `.env.local`.
 4. In Firebase Authentication, enable Email/Password.
 5. Create a Cloud Firestore database and publish `firestore.rules` before creating
-   an account in the portal. Republish the rules after changing them.
-6. Run `npm run dev`; use `npm run build` to verify the production output.
+   users. Republish the rules after changing them.
+6. Create authorized users in Firebase Authentication with Email/Password; the
+   portal is sign-in only. On first sign-in, it creates each user's Firestore profile.
+7. Run `npm run dev`; use `npm run build` to verify the production output.
 
 Firebase project IDs are lowercase and globally unique. The ID in `.env.example`
 is only a candidate; replace it with the ID assigned by Firebase Console.

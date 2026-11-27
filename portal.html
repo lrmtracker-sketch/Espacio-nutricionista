@@ -245,11 +245,6 @@
         <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
         <button class="btn solid auth-action" type="submit" style="width:100%;margin-top:19px">Entrar al espacio</button>
       </form>
-      <div class="field" style="margin-top:13px">
-        <label for="registerName">Nombre profesional (para crear una cuenta)</label>
-        <input id="registerName" type="text" autocomplete="name">
-      </div>
-      <button class="btn auth-action" id="createAccountButton" type="button" style="width:100%;margin-top:10px">Crear cuenta</button>
       <div class="demo-hint" id="firebaseSetupNotice" hidden></div>
       <p class="privacy-note">El acceso usa Firebase. Configura y publica las reglas de Firestore antes de guardar información de pacientes.</p>
     </div>
@@ -297,7 +292,7 @@
   <script type="module">
     import { onAuthStateChanged } from "firebase/auth";
     import { auth, firebaseConfigured, missingFirebaseSettings } from "/src/firebase/config.js";
-    import { getAuthErrorMessage, register, signIn, signOutUser } from "/src/firebase/authService.js";
+    import { getAuthErrorMessage, signIn, signOutUser } from "/src/firebase/authService.js";
     import { commitPortalChanges, ensureUserProfile, loadPortalData, newRecordId, seedDemoWorkspace } from "/src/services/portalDataService.js";
 
     const STATUSES = ["Pendiente", "Realizada", "Reprogramar"];
@@ -599,20 +594,6 @@
         }
       });
 
-      document.getElementById("createAccountButton").addEventListener("click", async () => {
-        if (!loginForm.reportValidity()) return;
-        authMessage.textContent = "";
-        try {
-          const user = await register(
-            document.getElementById("loginEmail").value.trim().toLowerCase(),
-            document.getElementById("loginPassword").value,
-            document.getElementById("registerName").value
-          );
-          await ensureUserProfile(user, document.getElementById("registerName").value);
-        } catch (error) {
-          authMessage.textContent = getAuthErrorMessage(error);
-        }
-      });
     }
 
     document.getElementById("logoutButton").addEventListener("click", async () => {
