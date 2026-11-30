@@ -393,7 +393,6 @@ function dashboard() {
       <h3>Accesos rápidos</h3>
       <button class="btn solid" type="button" data-quick-action="new-patient">＋ Nuevo paciente</button>
       <button class="btn" type="button" data-quick-action="new-appointment">＋ Agendar cita</button>
-      <button class="btn" type="button" data-quick-action="odontogram">Ver odontograma</button>
       <button class="btn" type="button" data-quick-action="history">Historial clínico</button>
     </section>
     ${calendarView()}
@@ -419,7 +418,7 @@ function patientsPage() {
       || patient.conditions.toLocaleLowerCase("es").includes(query);
   });
   return `
-    ${heading("Fichas", "Pacientes", "Selecciona un paciente para consultar su odontograma e historial.", `<div class="toolbar"><input id="patientSearch" type="search" placeholder="Buscar por nombre o afección" value="${esc(patientSearchQuery)}" aria-label="Buscar pacientes"></div>`)}
+    ${heading("Fichas", "Pacientes", "Abre la ficha individual para consultar afecciones, citas y odontograma.", `<div class="toolbar"><input id="patientSearch" type="search" placeholder="Buscar por nombre o afección" value="${esc(patientSearchQuery)}" aria-label="Buscar pacientes"></div>`)}
     <section class="card patient-list-card">
       <h3>Listado (${filtered.length})</h3>
       ${filtered.length ? `<div class="table-wrap"><table><thead><tr><th>Paciente</th><th>Afección / motivo</th><th>Estado</th><th></th></tr></thead><tbody>${filtered.map(patient => `
@@ -521,7 +520,7 @@ function patientDetailPage() {
           ${toothHistory(patient, selectedTooth)}
         </section>
         <section class="card">
-          <h3>Historial de citas</h3>
+          <h3>Citas pasadas y próximas</h3>
           ${patientAppointments.length ? `<div class="stack">${patientAppointments.map(appointmentCard).join("")}</div>` : empty("Este paciente todavía no tiene citas.")}
         </section>
       </div>
@@ -552,7 +551,7 @@ function historyPage() {
         <div class="item-meta"><h4>${esc(patient.name)} · Diente ${esc(toothNumber)}</h4><span class="pill">${appointment ? esc(formatDate(appointment.date)) : "Sin fecha"}</span></div>
         <p><strong>${esc(event.procedure)}</strong><br>${esc(event.note)}</p>
         <div class="form-actions">
-          <button class="btn subtle" type="button" data-select-patient="${esc(patient.id)}">Ver odontograma</button>
+          <button class="btn subtle" type="button" data-select-patient="${esc(patient.id)}">Abrir ficha del paciente</button>
           ${appointment ? `<button class="btn" type="button" data-appointment-detail="${esc(appointment.id)}">Abrir cita</button>` : ""}
         </div>
       </article>
@@ -573,12 +572,8 @@ function draw() {
 }
 
 function navTo(view) {
-  if (view === "odontograma") {
-    selectedPatientId = selectedPatientId || patients[0]?.id || "";
-    view = selectedPatientId ? "pacienteDetalle" : "pacientes";
-  }
   activeView = view;
-  const navView = view === "pacienteDetalle" ? "odontograma" : view;
+  const navView = view === "pacienteDetalle" ? "pacientes" : view;
   document.querySelectorAll(".nav-button").forEach(button => {
     button.classList.toggle("active", button.dataset.view === navView);
   });
@@ -692,7 +687,6 @@ document.addEventListener("click", event => {
     const action = quickAction.dataset.quickAction;
     if (action === "new-patient") openNewPatientDialog();
     if (action === "new-appointment") openNewAppointmentDialog();
-    if (action === "odontogram") navTo("odontograma");
     if (action === "history") navTo("historial");
     return;
   }
