@@ -10,7 +10,8 @@ export default defineConfig({
       input: {
         main: resolve(projectRoot, "index.html"),
         landing: resolve(projectRoot, "landing.html"),
-        portal: resolve(projectRoot, "portal.html")
+        portal: resolve(projectRoot, "portal.html"),
+        odonto: resolve(projectRoot, "odonto.html")
       }
     }
   }
