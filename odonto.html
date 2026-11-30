@@ -1,123 +1,79 @@
 <!doctype html>
 <html lang="es">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#eff7f5">
-    <meta name="description" content="Demo de interfaz para organizar una consulta odontológica.">
-    <title>Demo Odontología</title>
-    <link rel="stylesheet" href="/odonto.css">
-    <script type="module" src="/odonto.js"></script>
-  </head>
-  <body>
-    <header class="topbar">
-      <a class="brand" href="#inicio" aria-label="Demo Odontología, inicio">
-        <span class="brand-mark" aria-hidden="true">+</span>
-        <span>Demo Odontología</span>
-      </a>
-      <p class="topbar-caption">Panel de gestión de consulta</p>
-    </header>
-
-    <main id="inicio">
-      <section class="login-view" id="loginView" aria-labelledby="loginTitle">
-        <div class="login-card">
-          <div class="login-icon" aria-hidden="true">✦</div>
-          <p class="eyebrow">Acceso profesional</p>
-          <h1 id="loginTitle">Bienvenida a tu consulta</h1>
-          <p class="login-intro">Inicia sesión para ver el resumen de tu espacio de trabajo.</p>
-          <form id="loginForm">
-            <label for="username">Usuario</label>
-            <input id="username" name="username" type="text" autocomplete="username" placeholder="Tu usuario" required>
-            <label for="password">Contraseña</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
-            <p class="demo-note">Demo visual: puedes ingresar cualquier usuario y contraseña.</p>
-            <button class="button button-primary button-wide" type="submit">Entrar al panel <span aria-hidden="true">→</span></button>
-            <p class="form-feedback" id="loginFeedback" role="status" aria-live="polite"></p>
-          </form>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7922f">
+  <meta name="description" content="Demo de gestión odontológica con pacientes, agenda y odontogramas ficticios.">
+  <title>Demo Odontología · Gestión</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/odonto.css">
+  <script type="module" src="/odonto.js"></script>
+</head>
+<body>
+  <section class="login-screen" id="loginScreen" aria-labelledby="loginTitle">
+    <div class="login-card">
+      <div class="brand-mark" aria-hidden="true">O</div>
+      <p class="eyebrow login-eyebrow">Demo de consulta</p>
+      <h1 id="loginTitle">Demo Odontología</h1>
+      <p class="subtitle">Organiza pacientes, turnos y tratamientos desde un solo lugar.</p>
+      <form id="loginForm">
+        <div class="field login-field">
+          <label for="loginUser">Usuario</label>
+          <input id="loginUser" name="username" autocomplete="username" required>
         </div>
-      </section>
-
-      <section class="dashboard-view" id="dashboardView" aria-labelledby="dashboardTitle" hidden>
-        <div class="dashboard-wrap">
-          <div class="welcome-row">
-            <div>
-              <p class="eyebrow">Tu consulta, de un vistazo</p>
-              <h1 id="dashboardTitle" tabindex="-1">Resumen del día</h1>
-              <p class="welcome-text">Hola, <span id="userGreeting">doctora</span>. Aquí tienes la actividad de tu consulta.</p>
-            </div>
-            <button class="button button-outline" id="logoutButton" type="button">Cerrar sesión</button>
-          </div>
-
-          <section class="summary-grid" aria-label="Resumen de la consulta">
-            <article class="summary-card">
-              <span class="summary-icon lavender" aria-hidden="true">♙</span>
-              <div><p>Pacientes activos</p><strong id="patientCount">0</strong></div>
-              <span class="summary-caption">en seguimiento</span>
-            </article>
-            <article class="summary-card">
-              <span class="summary-icon mint" aria-hidden="true">◷</span>
-              <div><p>Turnos de hoy</p><strong id="todayCount">0</strong></div>
-              <span class="summary-caption">en agenda</span>
-            </article>
-            <article class="summary-card">
-              <span class="summary-icon peach" aria-hidden="true">✚</span>
-              <div><p>Tratamientos</p><strong id="treatmentCount">0</strong></div>
-              <span class="summary-caption">en curso</span>
-            </article>
-          </section>
-
-          <div class="content-grid">
-            <section class="panel patients-panel" id="pacientes" aria-labelledby="patientsTitle">
-              <div class="panel-heading">
-                <div>
-                  <p class="eyebrow">Directorio</p>
-                  <h2 id="patientsTitle">Pacientes</h2>
-                </div>
-                <label class="search-box">
-                  <span class="visually-hidden">Buscar pacientes</span>
-                  <span aria-hidden="true">⌕</span>
-                  <input id="patientSearch" type="search" placeholder="Buscar paciente">
-                </label>
-              </div>
-              <div class="patient-list" id="patientList" aria-live="polite"></div>
-            </section>
-
-            <section class="panel appointments-panel" id="turnos" aria-labelledby="appointmentsTitle">
-              <div class="panel-heading">
-                <div>
-                  <p class="eyebrow">Agenda</p>
-                  <h2 id="appointmentsTitle">Turnos y citas</h2>
-                </div>
-                <span class="panel-icon" aria-hidden="true">▦</span>
-              </div>
-              <h3 class="appointment-group-title">Próximos turnos</h3>
-              <ol class="appointment-list" id="appointmentList"></ol>
-              <h3 class="appointment-group-title history-title">Citas anteriores con registro</h3>
-              <ol class="appointment-list" id="appointmentHistoryList"></ol>
-            </section>
-
-            <section class="panel treatments-panel" id="tratamientos" aria-labelledby="treatmentsTitle">
-              <div class="panel-heading">
-                <div>
-                  <p class="eyebrow">Planes de atención</p>
-                  <h2 id="treatmentsTitle">Tratamientos</h2>
-                </div>
-                <span class="panel-icon" aria-hidden="true">✦</span>
-              </div>
-              <div class="treatment-list" id="treatmentList"></div>
-            </section>
-          </div>
-          <p class="disclaimer">Interfaz de demostración con información ficticia. No se guardan credenciales ni datos.</p>
+        <div class="field login-field">
+          <label for="loginPassword">Contraseña</label>
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
         </div>
-      </section>
+        <p class="demo-hint">Acceso de demostración: escribe cualquier usuario y contraseña.</p>
+        <p id="loginMessage" class="auth-message" role="status" aria-live="polite"></p>
+        <button class="btn solid login-submit" type="submit">Entrar al espacio</button>
+      </form>
+    </div>
+  </section>
 
-      <section class="profile-view" id="profileView" aria-labelledby="profileTitle" hidden>
-        <div class="profile-wrap">
-          <button class="button button-outline back-button" id="backToDashboard" type="button">← Volver al resumen</button>
-          <div id="profileContent"></div>
-          <p class="disclaimer">Odontograma y antecedentes ficticios para demostración. No constituyen una historia clínica real.</p>
+  <div class="app" id="app">
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-brand">
+          <div class="brand-mark" aria-hidden="true">O</div>
+          <div><strong>Demo Odontología</strong><small>GESTIÓN DE CONSULTA</small></div>
         </div>
-      </section>
-    </main>
-  </body>
+        <div class="nav-label">Consultorio</div>
+        <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-expanded="false" aria-controls="primaryNav">☰ <span>Menú</span></button>
+        <nav class="nav-list" id="primaryNav" aria-label="Navegación principal">
+          <button class="nav-button active" type="button" data-view="inicio">Resumen</button>
+          <button class="nav-button" type="button" data-view="pacientes">Pacientes</button>
+          <button class="nav-button" type="button" data-view="agenda">Agenda</button>
+          <button class="nav-button" type="button" data-view="odontograma">Odontograma</button>
+          <button class="nav-button" type="button" data-view="historial">Historial clínico</button>
+        </nav>
+        <div class="sidebar-foot">
+          <p>Datos ficticios · solo demostración</p>
+          <button class="logout" id="logoutButton" type="button"><span class="logout-full">Cerrar sesión</span><span class="logout-short">Salir</span></button>
+        </div>
+      </aside>
+
+      <div class="workspace">
+        <header class="topbar">
+          <p id="todayLabel"></p>
+          <strong>Consulta odontológica · Espacio de demostración</strong>
+        </header>
+        <main class="content" id="content" tabindex="-1"></main>
+      </div>
+    </div>
+  </div>
+
+  <div class="notice-root" id="noticeRoot" aria-live="polite"></div>
+  <dialog class="interaction-dialog" id="interactionDialog" aria-labelledby="dialogTitle">
+    <div class="dialog-header">
+      <h2 id="dialogTitle">Detalle</h2>
+      <button class="dialog-close" type="button" data-close-dialog aria-label="Cerrar">×</button>
+    </div>
+    <div class="dialog-content" id="dialogContent"></div>
+  </dialog>
+</body>
 </html>
