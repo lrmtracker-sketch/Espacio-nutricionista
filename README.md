@@ -31,6 +31,23 @@ key, restrict access: every app record is scoped to the authenticated user's
 `VITE_*` variable. The current app does not need Firebase Admin or a Netlify
 Function for ordinary data access.
 
+## Enviar planes PDF a n8n
+
+El botón **Enviar a formato automático** de la ficha genera un PDF del resumen
+actual y lo envía como `multipart/form-data` junto con los campos que espera el
+Form Trigger: `Nombre del paciente`, `Correo del paciente` y `Plan en PDF`.
+Estos nombres se centralizan en `src/services/n8nFormService.js` para poder
+ajustarlos si cambian en n8n.
+
+Configura `VITE_N8N_FORM_URL` en `.env.local` y en las variables de Netlify. La
+URL `/form-test/` solo funciona mientras el Form Trigger está escuchando en
+n8n; para producción usa la URL `/form/` del workflow activo. La aplicación
+acepta respuestas HTTP 200 o 302 y muestra el estado y cuerpo de error de otras
+respuestas. El workflow actual procesa el documento de forma asíncrona: la app
+confirma que n8n lo recibió, y el PDF final se envía por correo después de la
+aprobación. Para leer la respuesta desde el navegador, n8n también debe permitir
+por CORS el origen de la aplicación.
+
 The portal starts with an empty Firestore workspace. Existing browser `localStorage`
 demo records are not uploaded or changed automatically.
 After signing in with an empty workspace, use **Cargar datos ficticios** on the
