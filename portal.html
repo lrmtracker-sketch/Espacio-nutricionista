@@ -673,15 +673,33 @@
         sendToN8nButton.disabled = true;
         sendToN8nButton.textContent = "Generando y enviando…";
         try {
-          const pdf = await createPatientPdf(content, patient.name);
+          const patientPlans = data.plans
+            .filter(plan => plan.patientId === patient.id)
+            .sort((a, b) => b.date.localeCompare(a.date));
+          const plans = patientPlans.map(plan => ({
+            date: plan.date,
+            notes: plan.notes || "",
+            recipes: (plan.recipeIds || []).map(id => data.recipes.find(recipe => recipe.id === id)).filter(Boolean).map(recipe => ({
+              name: recipe.name,
+              category: recipe.category || "",
+              ingredients: recipe.ingredients || "",
+              instructions: recipe.instructions || ""
+            })),
+            exercises: (plan.exerciseIds || []).map(id => data.exercises.find(exercise => exercise.id === id)).filter(Boolean).map(exercise => ({
+              name: exercise.name,
+              frequency: exercise.frequency || "",
+              notes: exercise.notes || ""
+            }))
+          }));
+          const pdf = await createPatientPdf({ patientName: patient.name, plans });
           await submitPlanToN8n({
             patientName: patient.name,
             patientEmail,
             pdf
           });
-          flash("Ficha enviada a n8n. Recibirás el PDF final por correo después de la aprobación.");
+          flash("Plan enviado a n8n. Recibirás el PDF final por correo después de la aprobación.");
         } catch (error) {
-          console.error("Error generando o enviando la ficha a n8n:", error);
+          console.error("Error generando o enviando el plan a n8n:", error);
           flash(error instanceof Error ? error.message : String(error), true);
         } finally {
           sendToN8nButton.disabled = false;

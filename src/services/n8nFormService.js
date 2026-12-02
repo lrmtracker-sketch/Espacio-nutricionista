@@ -6,22 +6,75 @@ export const N8N_FORM_FIELDS = Object.freeze({
   planPdf: "Plan en PDF"
 });
 
-export async function createPatientPdf(element, patientName) {
-  const { default: html2pdf } = await import("html2pdf.js");
-  const printable = element.cloneNode(true);
-  printable.querySelectorAll(".no-print, .page-back").forEach(node => node.remove());
-  printable.querySelectorAll("details").forEach(section => { section.open = true; });
+function appendText(parent, tagName, text) {
+  const element = document.createElement(tagName);
+  element.textContent = text;
+  parent.append(element);
+  return element;
+}
+
+export async function createPatientPdf({ patientName, plans }) {
+  if (!Array.isArray(plans) || plans.length === 0) {
+    throw new Error("Este paciente todavía no tiene planes para enviar.");
+  }
+  const hasPlanContent = plans.some(plan =>
+    plan.recipes?.length || plan.exercises?.length || String(plan.notes || "").trim()
+  );
+  if (!hasPlanContent) {
+    throw new Error("Los planes no tienen recetas, actividades ni indicaciones para enviar.");
+  }
+
+  const printable = document.createElement("main");
   Object.assign(printable.style, {
     width: "800px",
-    maxWidth: "none",
     margin: "0",
-    padding: "20px",
+    padding: "24px",
     color: "#222",
     background: "#fff",
-    font: "14px/1.45 Arial, Helvetica, sans-serif"
+    font: "14px/1.5 Arial, Helvetica, sans-serif"
+  });
+  const title = appendText(printable, "h1", "PLAN NUTRICIONAL");
+  title.style.textAlign = "center";
+  appendText(printable, "p", `Paciente: ${patientName}`).style.fontSize = "18px";
+
+  plans.forEach((plan, index) => {
+    const section = document.createElement("section");
+    Object.assign(section.style, {
+      marginTop: "24px",
+      paddingTop: "12px",
+      borderTop: "1px solid #bbb",
+      breakInside: "avoid"
+    });
+    const planTitle = appendText(section, "h2", `Plan de alimentación ${plan.date || index + 1}`);
+    planTitle.style.fontSize = "18px";
+
+    (plan.recipes || []).forEach(recipe => {
+      const recipeTitle = appendText(section, "h3", [recipe.category, recipe.name].filter(Boolean).join(" · "));
+      recipeTitle.style.fontSize = "16px";
+      if (recipe.ingredients) {
+        appendText(section, "p", `Ingredientes: ${recipe.ingredients}`);
+      }
+      if (recipe.instructions) {
+        appendText(section, "p", `Preparación: ${recipe.instructions}`);
+      }
+    });
+
+    if (plan.exercises?.length) {
+      appendText(section, "h3", "Actividad física");
+      plan.exercises.forEach(exercise => {
+        appendText(section, "p", [
+          exercise.name,
+          exercise.frequency,
+          exercise.notes
+        ].filter(Boolean).join(" · "));
+      });
+    }
+    if (plan.notes) appendText(section, "p", `Indicaciones del plan: ${plan.notes}`);
+    printable.append(section);
   });
 
-  const filename = `ficha-${String(patientName || "paciente")
+  const { default: html2pdf } = await import("html2pdf.js");
+  const filename = `plan-nutricional-${String(patientName || "paciente")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -33,7 +86,7 @@ export async function createPatientPdf(element, patientName) {
       image: { type: "jpeg", quality: 0.96 },
       html2canvas: { scale: 2, useCORS: true, backgroundColor: "#fff", windowWidth: 840 },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-      pagebreak: { mode: ["css", "legacy"], avoid: [".item-card"] }
+      pagebreak: { mode: ["css", "legacy"], avoid: ["section"] }
     })
     .from(printable)
     .outputPdf("blob");
@@ -49,10 +102,10 @@ export async function submitPlanToN8n({ patientName, patientEmail, pdf }) {
     throw new Error("Se requieren el nombre y el correo del paciente para procesar y enviar el plan.");
   }
   if (!pdf || !pdf.name || pdf.size === 0) {
-    throw new Error("Selecciona un archivo PDF válido.");
+    throw new Error("No se pudo generar un PDF válido del plan.");
   }
   if (!pdf.name.toLowerCase().endsWith(".pdf") || await pdf.slice(0, 5).text() !== "%PDF-") {
-    throw new Error("El archivo seleccionado no parece ser un PDF válido.");
+    throw new Error("El archivo generado no parece ser un PDF válido.");
   }
 
   const formData = new FormData();
