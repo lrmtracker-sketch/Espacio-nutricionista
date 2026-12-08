@@ -19,11 +19,12 @@ Vite builds both static pages into `dist/` for Cloudflare Pages.
 Firebase project IDs are lowercase and globally unique. The ID in `.env.example`
 is only a candidate; replace it with the ID assigned by Firebase Console.
 
-## Patient photo storage
+## Patient progress photo storage
 
-Patient photos use a separate Supabase Storage Free project (1 GB included file
-storage). Supabase Free projects may pause after a week of inactivity. Create a
-Supabase project, then:
+Progress photos are attached to a patient's appointment, alongside weight,
+waist, hip, and body-fat measurements. They use a separate Supabase Storage Free
+project (1 GB included file storage). Supabase Free projects may pause after a
+week of inactivity. Create a Supabase project, then:
 
 1. In Supabase Authentication > Third-Party Auth, add Firebase and enter the
    Firebase project ID.
@@ -48,11 +49,11 @@ Supabase project, then:
    when you add Firebase users, or configure a Firebase sign-in function to set
    the claim automatically.
 
-The patient record stores only the photo's private object path. The portal uses
-short-lived signed URLs to display photos; supported formats are JPG, PNG, and
-WebP. Review the [Supabase Free plan](https://supabase.com/pricing) and your
-privacy, consent, retention, and data-region requirements before uploading
-identifiable patient images.
+Appointment records store only private object paths for photos. The portal uses
+short-lived signed URLs to display them; supported formats are JPG, PNG, and
+WebP, with a 5 MB limit per image. Review the [Supabase Free plan](https://supabase.com/pricing)
+and your privacy, consent, retention, and data-region requirements before
+uploading identifiable patient images.
 
 ## Cloudflare Pages (Workers & Pages)
 
@@ -110,10 +111,12 @@ activities without changing patient data or existing library entries.
 
 - `users/{uid}`: the signed-in professional's profile
 - `patients/{id}`: patient clinical records
-- `appointments/{id}`: appointments, notes, and plan-change annotations
+- `appointments/{id}`: appointments, notes, plan changes, morphology measurements,
+  and progress-photo object paths
 - `plans/{id}`: patient plans with recipe and exercise IDs
 - `recipes/{id}` and `exercises/{id}`: the professional's libraries
-- `patients/{id}.photoPath`: private Supabase Storage object path, when a photo is uploaded
+- `patients/{id}.photoPath`: legacy private object path for photos uploaded before
+  progress photos were attached to appointments
 
 Do not store real patient information or photos until the Firebase and Supabase
 project regions, access rules, backups, consent, and applicable privacy

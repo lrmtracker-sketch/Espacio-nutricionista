@@ -41,6 +41,7 @@ export async function uploadPatientPhoto(ownerUid, patientId, file) {
   const client = requireSupabase(ownerUid);
   const extension = FILE_EXTENSIONS[file?.type];
   if (!extension) throw new Error("Elige una imagen JPG, PNG o WebP.");
+  if (file.size === 0) throw new Error("La imagen está vacía.");
   if (file.size > MAX_FILE_SIZE) throw new Error("La imagen debe pesar 5 MB o menos.");
   if (!patientId) throw new Error("No se encontró el paciente al que pertenece esta foto.");
 

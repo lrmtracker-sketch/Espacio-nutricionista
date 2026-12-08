@@ -131,13 +131,16 @@
     .pdf-delivery-option { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fffaf5; }
     .pdf-delivery-option h4 { margin: 0 0 8px; font-size: 13px; }
     .pdf-delivery-option p { margin: 8px 0 0; color: var(--muted); font-size: 11px; }
-    .patient-photo-card { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 18px; margin: 16px 0; }
-    .patient-photo-preview { display: grid; width: 150px; aspect-ratio: 1; place-items: center; overflow: hidden; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); background: var(--cream); font-size: 11px; text-align: center; }
-    .patient-photo-preview img { width: 100%; height: 100%; object-fit: cover; }
-    .patient-photo-controls { min-width: 0; }
-    .patient-photo-controls h3 { margin: 0 0 10px; }
-    .patient-photo-status { min-height: 1.4em; margin: 8px 0 0; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-    .patient-photo-status.error { color: var(--red); }
+    .morphology-measures { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0; }
+    .morphology-measure { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fffaf5; }
+    .morphology-measure strong { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; }
+    .morphology-measure span { display: block; margin-top: 3px; font-size: 14px; font-weight: 700; }
+    .progress-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 10px; margin-top: 10px; }
+    .progress-photo { min-width: 0; margin: 0; }
+    .progress-photo-frame { display: grid; width: 100%; aspect-ratio: 4 / 5; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); background: var(--cream); font-size: 10px; text-align: center; }
+    .progress-photo-frame img { width: 100%; height: 100%; object-fit: cover; }
+    .progress-photo figcaption { margin-top: 4px; color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+    .progress-photo-remove { margin-top: 5px; padding: 0; border: 0; color: var(--red); background: none; font-size: 10px; cursor: pointer; }
     .followup-open { display: inline-block; margin: 0 0 2px; }
     .new-patient-fields { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
     .new-patient-fields legend { padding: 0 6px; color: var(--orange-deep); font-weight: 700; }
@@ -186,6 +189,7 @@
     .followup-dialog-section textarea { min-height: 74px; }
     .followup-dialog-actions { margin-top: 14px; }
     .followup-dialog-save-status { min-height: 1.5em; margin: 8px 0 0; color: var(--green); font-size: 11px; }
+    .followup-dialog-save-status.error { color: var(--red); }
     @media (max-width: 480px) { .followup-dialog-meta { grid-template-columns: 1fr; } }
     .patient-section > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; }
     .patient-section > summary::-webkit-details-marker { display: none; }
@@ -216,8 +220,6 @@
     @media (max-width: 680px) {
       .two-col { grid-template-columns: 1fr; }
       .two-col > * { min-width: 0; }
-      .patient-photo-card { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
-      .patient-photo-preview { width: 96px; }
       .pdf-delivery-options { grid-template-columns: 1fr; }
       .calendar-dashboard { grid-template-columns: 1fr; }
       .dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -441,8 +443,7 @@
       content.classList.toggle("print-summary", activeView === "pacienteDetalle");
       content.innerHTML = markup;
       if (activeView === "pacienteDetalle") {
-        const patient = data.patients.find(item => item.id === selectedPatientId);
-        if (patient?.photoPath) loadPatientPhotoPreview(patient.id, patient.photoPath);
+        loadProgressPhotoPreviews(content);
       }
     }
     function calendarView() {
@@ -513,6 +514,8 @@
       }
       const patientPlans = data.plans.filter(item => item.patientId === patient.id).sort((a, b) => b.date.localeCompare(a.date));
       const patientFollowups = data.followups.filter(item => item.patientId === patient.id).sort((a, b) => b.date.localeCompare(a.date));
+      const progressFollowups = patientFollowups.filter(hasMorphologyProgress);
+      const progressCount = progressFollowups.length + (patient.photoPath ? 1 : 0);
       const fields = [
         ["Horario diario", patient.schedule], ["Enfermedades / condiciones", patient.conditions],
         ["Antecedentes familiares", patient.familyHistory], ["Cirugías", patient.surgeries],
@@ -537,6 +540,15 @@
           <p style="margin-top:6px"><strong>Cambios al plan:</strong> <span data-followup-plan-changes>${esc(item.planChanges || "Sin cambios registrados")}</span></p>
           <span class="appointment-open-hint">Ver detalles de la cita</span>
         </article>`).join("");
+      const morphologyCards = progressFollowups.map(item => `
+        <article class="item-card">
+          <div class="item-meta"><h4>${esc(formatDate(item.date))} · ${esc(item.topic || "Seguimiento")}</h4><button class="btn subtle" type="button" data-followup-detail="${esc(item.id)}">Abrir cita</button></div>
+          ${morphologyMeasuresMarkup(item.morphology)}
+          ${progressPhotoGallery(item.progressPhotos, patient.id, item.id)}
+        </article>`).join("");
+      const legacyPhotoCard = patient.photoPath
+        ? `<article class="item-card"><div class="item-meta"><h4>Foto anterior sin cita asociada</h4><button class="btn danger" type="button" data-remove-legacy-progress-photo="${esc(patient.id)}">Quitar foto</button></div>${progressPhotoGallery([{ id: "legacy", path: patient.photoPath, caption: "Sin fecha registrada" }], patient.id)}</article>`
+        : "";
       const planCards = patientPlans.map(plan => `
         <article class="item-card">
           <div class="item-meta"><h4>Plan del ${esc(formatDate(plan.date))}</h4><button class="btn subtle" type="button" data-edit-plan="${esc(plan.id)}">Modificar</button></div>
@@ -548,8 +560,8 @@
       const editingPlan = patientPlans.find(plan => plan.id === editingPlanId) || null;
       return `<div class="detail-back no-print"><button class="btn subtle" type="button" data-back-patients>← Volver a pacientes</button></div>
         ${heading("Ficha del paciente", patient.name, `${patient.email || "Sin correo"} · Nacimiento: ${formatDate(patient.birthDate)}`, `<div class="toolbar no-print"><button class="btn danger" type="button" data-delete-patient="${esc(patient.id)}">Eliminar paciente</button></div>`)}
-        ${patientPhotoSection(patient)}
         <details class="card patient-section" open><summary><h3>Historial clínico</h3></summary><div class="grid two-col">${fields.map(([label, value]) => `<article class="item-card"><h4>${esc(label)}</h4><p>${esc(value || "Sin información registrada")}</p></article>`).join("")}</div></details>
+        <details class="card patient-section" style="margin-top:16px" open><summary><h3>Evolución morfológica (${progressCount})</h3></summary>${progressCount ? `<div class="stack">${legacyPhotoCard}${morphologyCards}</div>` : empty(patientFollowups.length ? "Abre el detalle de una cita para guardar medidas y fotos de progreso." : "Registra una cita para empezar el historial morfológico del paciente.")}</details>
         <details class="card patient-section" style="margin-top:16px" open><summary><h3>Citas y seguimientos (${patientFollowups.length})</h3></summary>${patientFollowups.length ? `<div class="stack">${appointmentCards}</div>` : empty("Todavía no hay citas registradas para este paciente.")}</details>
         <details class="card patient-section" style="margin-top:16px" open><summary><h3>Planes nutricionales (${patientPlans.length})</h3></summary>
           <div class="no-print">${planEditor(editingPlan)}${patientPlans.length ? `<div class="pdf-delivery-options">
@@ -569,40 +581,77 @@
           exercises: (plan.exerciseIds || []).map(id => data.exercises.find(exercise => exercise.id === id)).filter(Boolean)
         }));
     }
-    function patientPhotoSection(patient) {
-      const previewText = patient.photoPath
-        ? patientPhotoStorageConfigured ? "Cargando foto…" : "Supabase sin configurar"
-        : "Sin foto";
-      return `<section class="card patient-photo-card no-print" data-patient-photo-section>
-        <div class="patient-photo-preview" data-patient-photo-preview>${previewText}</div>
-        <div class="patient-photo-controls">
-          <h3>Foto del paciente</h3>
-          ${patientPhotoStorageConfigured
-            ? `<form data-form="patient-photo" data-patient-id="${esc(patient.id)}"><div class="field"><label for="patientPhotoFile">Imagen JPG, PNG o WebP (máximo 5 MB)</label><input id="patientPhotoFile" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required><small>La foto es privada y los enlaces de visualización caducan en una hora.</small></div><div class="form-actions"><button class="btn solid" type="submit">${patient.photoPath ? "Reemplazar foto" : "Subir foto"}</button>${patient.photoPath ? `<button class="btn danger" type="button" data-remove-patient-photo="${esc(patient.id)}">Quitar foto</button>` : ""}</div><p class="patient-photo-status" data-photo-status role="status"></p></form>`
-            : `<p class="note">Configura Supabase Storage para habilitar las fotos. La imagen se guarda en un espacio privado.</p>`}
-        </div>
-      </section>`;
+    function morphologyEntries(morphology = {}) {
+      return [
+        ["Peso", morphology?.weightKg, "kg"],
+        ["Cintura", morphology?.waistCm, "cm"],
+        ["Cadera", morphology?.hipCm, "cm"],
+        ["Grasa corporal", morphology?.bodyFatPercent, "%"]
+      ].filter(([, value]) => value !== undefined && value !== null && value !== "");
     }
-    async function loadPatientPhotoPreview(patientId, path) {
-      const preview = content.querySelector("[data-patient-photo-preview]");
-      if (!preview || !patientPhotoStorageConfigured || !currentUser) return;
-      try {
-        const signedUrl = await createPatientPhotoSignedUrl(currentUser.uid, patientId, path);
-        if (!preview.isConnected) return;
-        const image = document.createElement("img");
-        image.src = signedUrl;
-        image.alt = `Foto de ${data.patients.find(item => item.id === patientId)?.name || "paciente"}`;
-        preview.replaceChildren(image);
-      } catch (error) {
-        console.error("Error cargando la foto del paciente:", error);
-        if (preview.isConnected) preview.textContent = "No se pudo cargar la foto.";
+    function parseMorphologyValue(rawValue, label, max) {
+      if (!rawValue) return null;
+      const value = Number(rawValue);
+      if (!Number.isFinite(value) || value <= 0 || (max && value > max)) {
+        throw new Error(`${label} debe ser un número mayor que 0${max ? ` y no superar ${max}` : ""}.`);
       }
+      return value;
     }
-    function refreshPatientPhotoSection(patient) {
-      const section = content.querySelector("[data-patient-photo-section]");
-      if (!section) return;
-      section.outerHTML = patientPhotoSection(patient);
-      if (patient.photoPath) loadPatientPhotoPreview(patient.id, patient.photoPath);
+    function hasMorphologyProgress(followup) {
+      return morphologyEntries(followup.morphology).length > 0 || (followup.progressPhotos || []).length > 0;
+    }
+    function morphologyMeasuresMarkup(morphology = {}) {
+      const entries = morphologyEntries(morphology);
+      if (!entries.length) return `<p>Sin medidas registradas.</p>`;
+      return `<div class="morphology-measures">${entries.map(([label, value, unit]) => `<div class="morphology-measure"><strong>${esc(label)}</strong><span>${esc(value)} ${unit}</span></div>`).join("")}</div>`;
+    }
+    function progressPhotoPath(photo) {
+      return typeof photo === "string" ? photo : photo?.path || "";
+    }
+    function progressPhotoGallery(photos = [], patientId, followupId = "") {
+      const validPhotos = photos.map((photo, index) => ({
+        id: typeof photo === "string" ? photo : photo.id || photo.path || String(index),
+        path: progressPhotoPath(photo),
+        caption: typeof photo === "string" ? "" : photo.caption || ""
+      })).filter(photo => photo.path);
+      if (!validPhotos.length) return "";
+      return `<div class="progress-photo-grid">${validPhotos.map((photo, index) => `
+        <figure class="progress-photo" data-progress-photo-path="${esc(photo.path)}" data-progress-patient-id="${esc(patientId)}">
+          <div class="progress-photo-frame" data-progress-photo-frame>Cargando foto…</div>
+          <figcaption>${esc(photo.caption || `Foto ${index + 1}`)}</figcaption>
+          ${followupId ? `<button class="progress-photo-remove" type="button" data-remove-progress-photo="${esc(followupId)}" data-progress-photo-id="${esc(photo.id)}">Quitar foto</button>` : ""}
+        </figure>`).join("")}</div>`;
+    }
+    async function loadProgressPhotoPreviews(root) {
+      const previews = root.querySelectorAll("[data-progress-photo-path]");
+      await Promise.all(Array.from(previews, async preview => {
+        const frame = preview.querySelector("[data-progress-photo-frame]");
+        if (!frame) return;
+        if (!patientPhotoStorageConfigured || !currentUser) {
+          frame.textContent = "Almacenamiento no configurado";
+          return;
+        }
+        try {
+          const signedUrl = await createPatientPhotoSignedUrl(
+            currentUser.uid,
+            preview.dataset.progressPatientId,
+            preview.dataset.progressPhotoPath
+          );
+          if (!preview.isConnected) return;
+          const link = document.createElement("a");
+          link.href = signedUrl;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          const image = document.createElement("img");
+          image.src = signedUrl;
+          image.alt = "Foto de progreso del paciente";
+          link.append(image);
+          frame.replaceChildren(link);
+        } catch (error) {
+          console.error("Error cargando una foto de progreso:", error);
+          if (preview.isConnected) frame.textContent = "No se pudo cargar la foto.";
+        }
+      }));
     }
     function showFollowupDetails(followupId) {
       const followup = data.followups.find(item => item.id === followupId);
@@ -619,6 +668,7 @@
         const exercises = (plan.exerciseIds || []).map(id => data.exercises.find(item => item.id === id)?.name || "Actividad eliminada").join(", ") || "Ninguna indicada";
         return `<article class="item-card"><h4>Plan del ${esc(formatDate(plan.date))}</h4><p><strong>Recetas:</strong> ${esc(recipes)}</p><p style="margin-top:6px"><strong>Ejercicios / actividades:</strong> ${esc(exercises)}</p><p style="margin-top:6px"><strong>Notas:</strong> ${esc(plan.notes || "Sin notas registradas")}</p></article>`;
       }).join("");
+      const morphology = followup.morphology || {};
       const dialogContent = document.getElementById("followupDialogContent");
       dialogContent.innerHTML = `
         <dl class="followup-dialog-meta">
@@ -630,12 +680,30 @@
         <form class="stack" data-form="followup-detail" data-followup-id="${esc(followup.id)}">
           <section class="followup-dialog-section"><label for="followupDetailNotes">Anotaciones</label><textarea id="followupDetailNotes" name="notes" rows="4" placeholder="Registra la evolución y observaciones de esta cita">${esc(followup.notes || "")}</textarea></section>
           <section class="followup-dialog-section"><label for="followupDetailPlanChanges">Cambios o adiciones al plan</label><textarea id="followupDetailPlanChanges" name="planChanges" rows="4" placeholder="Describe cambios realizados o elementos agregados">${esc(followup.planChanges || "")}</textarea></section>
-          <div class="form-actions followup-dialog-actions"><button class="btn solid" type="submit">Guardar anotaciones</button></div>
+          <section class="followup-dialog-section">
+            <h3>Progreso morfológico</h3>
+            <div class="form-grid">
+              <div class="field"><label for="followupWeight">Peso (kg)</label><input id="followupWeight" name="weightKg" type="number" min="0.1" step="0.1" value="${esc(morphology.weightKg ?? "")}"></div>
+              <div class="field"><label for="followupWaist">Cintura (cm)</label><input id="followupWaist" name="waistCm" type="number" min="0.1" step="0.1" value="${esc(morphology.waistCm ?? "")}"></div>
+              <div class="field"><label for="followupHip">Cadera (cm)</label><input id="followupHip" name="hipCm" type="number" min="0.1" step="0.1" value="${esc(morphology.hipCm ?? "")}"></div>
+              <div class="field"><label for="followupBodyFat">Grasa corporal (%)</label><input id="followupBodyFat" name="bodyFatPercent" type="number" min="0.1" max="100" step="0.1" value="${esc(morphology.bodyFatPercent ?? "")}"></div>
+            </div>
+          </section>
+          <section class="followup-dialog-section">
+            <h3>Fotos de progreso</h3>
+            ${progressPhotoGallery(followup.progressPhotos, followup.patientId, followup.id)}
+            ${patientPhotoStorageConfigured
+              ? `<div class="field" style="margin-top:12px"><label for="followupProgressPhotos">Añadir imágenes JPG, PNG o WebP (máximo 5 MB cada una)</label><input id="followupProgressPhotos" name="progressPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small>Puedes adjuntar hasta 5 fotos por guardado. Se almacenan de forma privada junto a la fecha de esta cita.</small></div><div class="field" style="margin-top:10px"><label for="followupPhotoCaption">Nota para las nuevas fotos (opcional)</label><input id="followupPhotoCaption" name="photoCaption" maxlength="120" placeholder="Ej. vista frontal, lateral..."></div>`
+              : `<p>Configura Supabase Storage para añadir fotos de progreso.</p>`}
+          </section>
+          <div class="form-actions followup-dialog-actions"><button class="btn solid" type="submit">Guardar evolución</button></div>
           <p class="followup-dialog-save-status" data-followup-save-status role="status" aria-live="polite"></p>
         </form>
         ${patientHistoryLink}
         <section class="followup-dialog-section"><h3>Planes registrados en esta fecha</h3>${matchingPlanCards ? `<div class="stack">${matchingPlanCards}</div>` : "<p>No hay planes registrados con la misma fecha de esta cita.</p>"}</section>`;
-      document.getElementById("followupDialog").showModal();
+      loadProgressPhotoPreviews(dialogContent);
+      const dialog = document.getElementById("followupDialog");
+      if (!dialog.open) dialog.showModal();
     }
     function statusClass(status) { return status === "Realizada" ? "done" : status === "Reprogramar" ? "reschedule" : "pending"; }
     function recipesPage() {
@@ -675,6 +743,7 @@
               <div class="field full"><label for="followupNotes">Notas de la cita / actualización</label><textarea id="followupNotes" name="notes" placeholder="Registrar observaciones de seguimiento"></textarea></div>
               <div class="field full"><label for="followupPlanChanges">Cambios o elementos agregados al plan</label><textarea id="followupPlanChanges" name="planChanges" placeholder="Anota los cambios o elementos agregados durante esta cita"></textarea></div>
             </div>
+            <p class="note">Después de guardar, abre la cita para añadir medidas y fotos de progreso; quedarán asociadas a esta fecha.</p>
             <div class="form-actions"><button class="btn solid">Guardar seguimiento</button></div>
           </form>
         </details>
@@ -941,32 +1010,61 @@
       }
       const selectButton = event.target.closest("[data-select-patient]");
       if (selectButton) { selectedPatientId = selectButton.dataset.selectPatient; editingPlanId = ""; navTo("pacienteDetalle"); return; }
-      const removePatientPhotoButton = event.target.closest("[data-remove-patient-photo]");
-      if (removePatientPhotoButton) {
-        if (!confirm("¿Quieres quitar la foto de este paciente?")) return;
-        const patient = data.patients.find(item => item.id === removePatientPhotoButton.dataset.removePatientPhoto);
-        if (!patient?.photoPath) return;
+      const removeProgressPhotoButton = event.target.closest("[data-remove-progress-photo]");
+      if (removeProgressPhotoButton) {
+        const followup = data.followups.find(item => item.id === removeProgressPhotoButton.dataset.removeProgressPhoto);
+        const photos = followup?.progressPhotos || [];
+        const photoIndex = photos.findIndex((photo, index) => {
+          const id = typeof photo === "string" ? photo : photo.id || photo.path || String(index);
+          return id === removeProgressPhotoButton.dataset.progressPhotoId;
+        });
+        if (!followup || photoIndex < 0) {
+          flash("No se encontró esta foto de progreso.", true);
+          return;
+        }
+        if (!confirm("¿Quieres quitar esta foto del historial de progreso?")) return;
+        const [photo] = photos.slice(photoIndex, photoIndex + 1);
+        const progressPhotos = photos.filter((_, index) => index !== photoIndex);
+        try {
+          await commitPortalChanges(currentUser.uid, {
+            update: [{ type: "followups", id: followup.id, data: { progressPhotos } }]
+          });
+          followup.progressPhotos = progressPhotos;
+          draw();
+          showFollowupDetails(followup.id);
+          try {
+            await deletePatientPhoto(currentUser.uid, followup.patientId, progressPhotoPath(photo));
+            flash("Foto quitada del historial de progreso.");
+          } catch (error) {
+            console.error("La foto se quitó del historial, pero no se pudo borrar el archivo:", error);
+            flash("La foto se quitó del historial, pero no se pudo borrar de Supabase.", true);
+          }
+        } catch (error) {
+          console.error("Error quitando la foto de progreso:", error);
+          flash(`No se pudo quitar la foto: ${error.message || String(error)}`, true);
+        }
+        return;
+      }
+      const removeLegacyPhotoButton = event.target.closest("[data-remove-legacy-progress-photo]");
+      if (removeLegacyPhotoButton) {
+        const patient = data.patients.find(item => item.id === removeLegacyPhotoButton.dataset.removeLegacyProgressPhoto);
+        if (!patient?.photoPath || !confirm("¿Quieres quitar esta foto anterior del historial?")) return;
         const previousPath = patient.photoPath;
         try {
           await commitPortalChanges(currentUser.uid, {
             update: [{ type: "patients", id: patient.id, data: { photoPath: null } }]
           });
           patient.photoPath = null;
-          refreshPatientPhotoSection(patient);
+          draw();
           try {
             await deletePatientPhoto(currentUser.uid, patient.id, previousPath);
-            flash("Foto quitada del paciente.");
+            flash("Foto anterior quitada del historial.");
           } catch (error) {
-            console.error("La foto se quitó del perfil, pero no se pudo borrar el archivo:", error);
-            const status = content.querySelector("[data-photo-status]");
-            if (status) {
-              status.classList.add("error");
-              status.textContent = "La foto se quitó del perfil, pero el archivo no se pudo borrar en Supabase.";
-            }
-            flash("La foto se quitó del perfil, pero no se pudo borrar el archivo de Supabase.", true);
+            console.error("La referencia se quitó, pero no se pudo borrar la foto anterior:", error);
+            flash("La referencia se quitó, pero la foto no se pudo borrar de Supabase.", true);
           }
         } catch (error) {
-          console.error("Error quitando la foto del paciente:", error);
+          console.error("Error quitando la foto anterior:", error);
           flash(`No se pudo quitar la foto: ${error.message || String(error)}`, true);
         }
         return;
@@ -974,13 +1072,17 @@
       const deleteButton = event.target.closest("[data-delete-patient], [data-delete-recipe], [data-delete-exercise], [data-delete-plan], [data-delete-followup]");
       if (!deleteButton) return;
       if (!confirm("¿Quieres eliminar este registro? Esta acción no se puede deshacer.")) return;
+      let deletionWarning = "";
       try {
         if (deleteButton.dataset.deletePatient) {
           const id = deleteButton.dataset.deletePatient;
           const patient = data.patients.find(item => item.id === id);
-          const photoPath = patient?.photoPath;
           const relatedPlans = data.plans.filter(item => item.patientId === id);
           const relatedFollowups = data.followups.filter(item => item.patientId === id);
+          const photoPaths = [...new Set([
+            patient?.photoPath,
+            ...relatedFollowups.flatMap(item => (item.progressPhotos || []).map(progressPhotoPath))
+          ].filter(Boolean))];
           await commitPortalChanges(currentUser.uid, {
             remove: [
               { type: "patients", id },
@@ -992,14 +1094,12 @@
           data.plans = data.plans.filter(item => item.patientId !== id);
           data.followups = data.followups.filter(item => item.patientId !== id);
           if (selectedPatientId === id) selectedPatientId = "";
-          if (photoPath) {
+          for (const path of photoPaths) {
             try {
-              await deletePatientPhoto(currentUser.uid, id, photoPath);
+              await deletePatientPhoto(currentUser.uid, id, path);
             } catch (error) {
-              console.error("Se eliminó el paciente, pero no se pudo borrar su foto:", error);
-              flash("Paciente eliminado, pero no se pudo borrar su foto de Supabase.", true);
-              draw();
-              return;
+              console.error("Se eliminó el paciente, pero no se pudo borrar una foto de progreso:", error);
+              deletionWarning = "Paciente eliminado, pero algunas fotos de progreso no se pudieron borrar de Supabase.";
             }
           }
         } else if (deleteButton.dataset.deleteRecipe) {
@@ -1033,11 +1133,20 @@
           if (editingPlanId === id) editingPlanId = "";
         } else if (deleteButton.dataset.deleteFollowup) {
           const id = deleteButton.dataset.deleteFollowup;
+          const followup = data.followups.find(item => item.id === id);
           await commitPortalChanges(currentUser.uid, { remove: [{ type: "followups", id }] });
           data.followups = data.followups.filter(item => item.id !== id);
+          for (const photo of followup?.progressPhotos || []) {
+            try {
+              await deletePatientPhoto(currentUser.uid, followup.patientId, progressPhotoPath(photo));
+            } catch (error) {
+              console.error("Se eliminó la cita, pero no se pudo borrar una foto de progreso:", error);
+              deletionWarning = "Cita eliminada, pero algunas fotos de progreso no se pudieron borrar de Supabase.";
+            }
+          }
         }
         draw();
-        flash("Registro eliminado.");
+        flash(deletionWarning || "Registro eliminado.", Boolean(deletionWarning));
       } catch (error) {
         console.error("Error eliminando el registro:", error);
         flash("No se pudo eliminar. Revisa tu conexión o inténtalo más tarde.", true);
@@ -1096,61 +1205,68 @@
           const followup = data.followups.find(item => item.id === form.dataset.followupId);
           const saveStatus = form.querySelector("[data-followup-save-status]");
           if (!followup) {
-            saveStatus.textContent = "No se encontró esta cita. Cierra el detalle y vuelve a abrirlo.";
+            if (saveStatus) saveStatus.textContent = "No se encontró esta cita. Cierra el detalle y vuelve a abrirlo.";
             return;
           }
           const notes = value("notes");
           const planChanges = value("planChanges");
-          await commitPortalChanges(currentUser.uid, {
-            update: [{ type: "followups", id: followup.id, data: { notes, planChanges } }]
-          });
-          followup.notes = notes;
-          followup.planChanges = planChanges;
-          const appointmentCard = Array.from(content.querySelectorAll("[data-followup-detail]")).find(card => card.dataset.followupDetail === followup.id);
-          const notesNode = appointmentCard?.querySelector("[data-followup-notes]");
-          const planChangesNode = appointmentCard?.querySelector("[data-followup-plan-changes]");
-          if (notesNode) notesNode.textContent = notes || "Sin anotaciones registradas";
-          if (planChangesNode) planChangesNode.textContent = planChanges || "Sin cambios registrados";
-          saveStatus.textContent = "Anotaciones y cambios del plan guardados.";
-          return;
-        }
-        if (form.dataset.form === "patient-photo") {
-          const patient = data.patients.find(item => item.id === form.dataset.patientId);
-          if (!patient) throw new Error("No se encontró el paciente de esta foto.");
-          const file = values.get("photo");
-          const previousPath = patient.photoPath;
-          const submitButton = form.querySelector('button[type="submit"]');
-          submitButton.disabled = true;
-          const photoPath = await uploadPatientPhoto(currentUser.uid, patient.id, file);
-          try {
-            await commitPortalChanges(currentUser.uid, {
-              update: [{ type: "patients", id: patient.id, data: { photoPath } }]
-            });
-          } catch (error) {
-            try {
-              await deletePatientPhoto(currentUser.uid, patient.id, photoPath);
-            } catch (cleanupError) {
-              console.error("No se pudo limpiar una foto que no se guardó en la ficha:", cleanupError);
-            }
-            throw error;
+          const morphology = {
+            weightKg: parseMorphologyValue(value("weightKg"), "Peso"),
+            waistCm: parseMorphologyValue(value("waistCm"), "Cintura"),
+            hipCm: parseMorphologyValue(value("hipCm"), "Cadera"),
+            bodyFatPercent: parseMorphologyValue(value("bodyFatPercent"), "Grasa corporal", 100)
+          };
+          const photoFiles = values.getAll("progressPhotos").filter(file => file instanceof File && file.name);
+          if (photoFiles.length > 5) throw new Error("Puedes añadir hasta 5 fotos por guardado.");
+          if (photoFiles.some(file => file.size === 0)) throw new Error("No se pueden guardar archivos de imagen vacíos.");
+          if (photoFiles.length && !patientPhotoStorageConfigured) {
+            throw new Error("Configura Supabase Storage antes de añadir fotos de progreso.");
           }
-          patient.photoPath = photoPath;
-          refreshPatientPhotoSection(patient);
-          if (previousPath) {
-            try {
-              await deletePatientPhoto(currentUser.uid, patient.id, previousPath);
-              flash("Foto del paciente actualizada.");
-            } catch (error) {
-              console.error("La foto se actualizó, pero no se pudo borrar la versión anterior:", error);
-              const status = content.querySelector("[data-photo-status]");
-              if (status) {
-                status.classList.add("error");
-                status.textContent = "La foto se actualizó, pero no se pudo borrar la versión anterior de Supabase.";
-              }
-              flash("Foto actualizada, pero no se pudo borrar la versión anterior de Supabase.", true);
+          const submitButton = form.querySelector('button[type="submit"]');
+          if (submitButton?.disabled) return;
+          const uploadedPhotos = [];
+          let changesSaved = false;
+          try {
+            if (submitButton) submitButton.disabled = true;
+            const caption = value("photoCaption");
+            for (const file of photoFiles) {
+              const path = await uploadPatientPhoto(currentUser.uid, followup.patientId, file);
+              uploadedPhotos.push({ id: crypto.randomUUID(), path, caption });
             }
-          } else {
-            flash("Foto del paciente guardada.");
+            const progressPhotos = [...(followup.progressPhotos || []), ...uploadedPhotos];
+            await commitPortalChanges(currentUser.uid, {
+              update: [{
+                type: "followups",
+                id: followup.id,
+                data: { notes, planChanges, morphology, progressPhotos }
+              }]
+            });
+            changesSaved = true;
+            Object.assign(followup, { notes, planChanges, morphology, progressPhotos });
+            const dialog = document.getElementById("followupDialog");
+            const keepDialogOpen = dialog.open;
+            draw();
+            if (keepDialogOpen) showFollowupDetails(followup.id);
+            flash("Anotaciones, medidas y fotos de progreso guardadas.");
+          } catch (error) {
+            const cleanupFailures = [];
+            if (!changesSaved) {
+              for (const photo of uploadedPhotos) {
+                try {
+                  await deletePatientPhoto(currentUser.uid, followup.patientId, photo.path);
+                } catch (cleanupError) {
+                  cleanupFailures.push(cleanupError);
+                  console.error("No se pudo limpiar una foto de progreso que no se guardó:", cleanupError);
+                }
+              }
+            }
+            console.error("Error guardando la evolución de la cita:", error);
+            if (saveStatus) {
+              saveStatus.classList.add("error");
+              const message = error instanceof Error ? error.message : String(error);
+              saveStatus.textContent = `No se guardó la evolución: ${message}${cleanupFailures.length ? " Además, no se pudieron limpiar algunas fotos subidas." : ""}`;
+            }
+            if (submitButton) submitButton.disabled = false;
           }
           return;
         }
@@ -1235,17 +1351,13 @@
         navTo(activeView);
         flash(successMessage);
       } catch (error) {
-        if (form.dataset.form === "patient-photo") {
-          console.error("Error guardando la foto del paciente:", error);
-          const message = error instanceof Error ? error.message : String(error);
-          const status = form.querySelector("[data-photo-status]");
-          if (status) {
-            status.classList.add("error");
-            status.textContent = `No se pudo guardar la foto: ${message}`;
+        if (form.dataset.form === "followup-detail") {
+          console.error("Error validando la evolución de la cita:", error);
+          const saveStatus = form.querySelector("[data-followup-save-status]");
+          if (saveStatus) {
+            saveStatus.classList.add("error");
+            saveStatus.textContent = error instanceof Error ? error.message : String(error);
           }
-          const submitButton = form.querySelector('button[type="submit"]');
-          if (submitButton) submitButton.disabled = false;
-          flash(`No se pudo guardar la foto: ${message}`, true);
           return;
         }
         console.error("Error guardando datos en Firestore:", error);
