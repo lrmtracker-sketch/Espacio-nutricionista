@@ -41,9 +41,12 @@ la marca del sitio. El envío a n8n está desactivado por ahora.
 The portal starts with an empty Firestore workspace. Existing browser `localStorage`
 demo records are not uploaded or changed automatically.
 After signing in with an empty workspace, use **Cargar datos ficticios** on the
-dashboard to add the former demo set once: 21 patients (the sample patient plus
-the 20 requested), 21 appointments, two recipes, and one activity. This does not
+dashboard to add the demo set once: 21 patients (the sample patient plus 20
+examples), 21 appointments, eight recipes, and six activities. This does not
 modify existing records.
+Accounts that loaded the earlier demo set can use **Completar biblioteca de
+ejemplos** in Recipes or Exercises to add any missing sample recipes and
+activities without changing patient data or existing library entries.
 
 ## Collections
 

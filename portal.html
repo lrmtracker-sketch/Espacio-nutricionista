@@ -118,6 +118,9 @@
     textarea { min-height: 84px; resize: vertical; }
     .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
     .field.full { grid-column: 1 / -1; }
+    .plan-form-grid { align-items: start; }
+    .plan-form-grid select[multiple] { height: 128px; }
+    .followup-open { display: inline-block; margin: 0 0 2px; }
     .new-patient-fields { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
     .new-patient-fields legend { padding: 0 6px; color: var(--orange-deep); font-weight: 700; }
     .form-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
@@ -295,7 +298,7 @@
     import { onAuthStateChanged } from "firebase/auth";
     import { auth, firebaseConfigured } from "/src/firebase/config.js";
     import { getAuthErrorMessage, signIn, signOutUser } from "/src/firebase/authService.js";
-    import { commitPortalChanges, ensureUserProfile, loadPortalData, newRecordId, seedDemoWorkspace } from "/src/services/portalDataService.js";
+    import { addDemoLibraryExamples, commitPortalChanges, ensureUserProfile, loadPortalData, newRecordId, seedDemoWorkspace } from "/src/services/portalDataService.js";
     import { downloadPatientPdf } from "/src/services/patientPdfService.js";
 
     const STATUSES = ["Pendiente", "Realizada", "Reprogramar"];
@@ -360,8 +363,8 @@
       return `<details class="form-card patient-plan-editor" open>
         <summary>${plan ? "Editar plan" : "＋ Crear plan para este paciente"}</summary>
         <form data-form="plan"${plan ? ` data-plan-id="${esc(plan.id)}"` : ""}>
-          <div class="form-grid">
-            <div class="field"><label>Fecha *</label><input name="date" type="date" value="${esc(plan?.date || dateAfter(0))}" required></div>
+          <div class="form-grid plan-form-grid">
+            <div class="field full"><label>Fecha *</label><input name="date" type="date" value="${esc(plan?.date || dateAfter(0))}" required></div>
             <div class="field"><label>Recetas</label><select name="recipeIds" multiple size="4" aria-label="Selecciona recetas">${data.recipes.map(recipe => `<option value="${esc(recipe.id)}"${recipeIds.includes(recipe.id) ? " selected" : ""}>${esc(recipe.name)}${recipe.category ? ` · ${esc(recipe.category)}` : ""}</option>`).join("")}</select><small>Puedes seleccionar varias (Ctrl o ⌘ + clic).</small></div>
             <div class="field"><label>Ejercicios / actividades</label><select name="exerciseIds" multiple size="4" aria-label="Selecciona ejercicios">${data.exercises.map(exercise => `<option value="${esc(exercise.id)}"${exerciseIds.includes(exercise.id) ? " selected" : ""}>${esc(exercise.name)}</option>`).join("")}</select><small>Puedes seleccionar varias (Ctrl o ⌘ + clic).</small></div>
             <div class="field full"><label>Indicaciones para este día</label><textarea name="notes" placeholder="Observaciones, porciones o recomendaciones">${esc(plan?.notes || "")}</textarea></div>
@@ -414,7 +417,7 @@
     function dashboard() {
       const hasWorkspaceData = ["patients", "recipes", "exercises", "plans", "followups"].some(type => data[type].length > 0);
       const demoSeedCard = !data.demoSeeded && !hasWorkspaceData
-        ? `<section class="card" style="margin-bottom:16px"><h3>¿Quieres probar el portal con datos ficticios?</h3><p>Se cargarán 21 pacientes, sus citas de ejemplo, 2 recetas y 1 actividad. No se modificará ningún dato existente.</p><button class="btn solid" type="button" data-seed-demo>Cargar datos ficticios</button></section>`
+        ? `<section class="card" style="margin-bottom:16px"><h3>¿Quieres probar el portal con datos ficticios?</h3><p>Se cargarán 21 pacientes, sus citas de ejemplo, 8 recetas y 6 actividades. No se modificará ningún dato existente.</p><button class="btn solid" type="button" data-seed-demo>Cargar datos ficticios</button></section>`
         : "";
       const upcomingCount = data.followups.filter(item => item.date >= dateAfter(0) && item.status !== "Realizada").length;
       const stats = [
@@ -474,6 +477,7 @@
           <div class="item-meta"><h4>${esc(item.topic || "Seguimiento")}</h4><span class="pill ${statusClass(item.status)}">${esc(item.date > dateAfter(0) ? "Próxima" : "Pasada")} · ${esc(item.status || "Pendiente")}</span></div>
           <p><strong>Fecha:</strong> ${esc(formatDate(item.date))}</p>
           <p style="margin-top:6px"><strong>Anotaciones:</strong> <span data-followup-notes>${esc(item.notes || "Sin anotaciones registradas")}</span></p>
+          <p style="margin-top:6px"><strong>Cambios al plan:</strong> <span data-followup-plan-changes>${esc(item.planChanges || "Sin cambios registrados")}</span></p>
           <span class="appointment-open-hint">Ver detalles de la cita</span>
         </article>`).join("");
       const planCards = patientPlans.map(plan => `
@@ -499,6 +503,9 @@
         flash("No se encontró el detalle de esta cita.", true);
         return;
       }
+      const patientHistoryLink = data.patients.some(patient => patient.id === followup.patientId)
+        ? `<div class="form-actions"><button class="btn" type="button" data-open-patient-history="${esc(followup.patientId)}">Abrir ficha e historial del paciente</button></div>`
+        : "";
       const matchingPlans = data.plans.filter(plan => plan.patientId === followup.patientId && plan.date === followup.date);
       const matchingPlanCards = matchingPlans.map(plan => {
         const recipes = (plan.recipeIds || []).map(id => data.recipes.find(item => item.id === id)?.name || "Receta eliminada").join(", ") || "Ninguna indicada";
@@ -519,15 +526,18 @@
           <div class="form-actions followup-dialog-actions"><button class="btn solid" type="submit">Guardar anotaciones</button></div>
           <p class="followup-dialog-save-status" data-followup-save-status role="status" aria-live="polite"></p>
         </form>
+        ${patientHistoryLink}
         <section class="followup-dialog-section"><h3>Planes registrados en esta fecha</h3>${matchingPlanCards ? `<div class="stack">${matchingPlanCards}</div>` : "<p>No hay planes registrados con la misma fecha de esta cita.</p>"}</section>`;
       document.getElementById("followupDialog").showModal();
     }
     function statusClass(status) { return status === "Realizada" ? "done" : status === "Reprogramar" ? "reschedule" : "pending"; }
     function recipesPage() {
-      return `${heading("Biblioteca", "Recetas", "Crea una biblioteca para seleccionar opciones al armar los planes diarios.")}<details class="form-card"><summary>＋ Agregar receta</summary><form data-form="recipe"><div class="form-grid"><div class="field"><label>Nombre de la receta *</label><input name="name" required></div><div class="field"><label>Categoría</label><input name="category" placeholder="Desayuno, almuerzo..."></div><div class="field full"><label>Ingredientes</label><textarea name="ingredients"></textarea></div><div class="field full"><label>Preparación / recomendaciones</label><textarea name="instructions"></textarea></div></div><div class="form-actions"><button class="btn solid">Guardar receta</button></div></form></details><div class="grid two-col"><section class="card"><h3>Recetas guardadas (${data.recipes.length})</h3>${data.recipes.length ? `<div class="stack">${data.recipes.map(r => `<article class="item-card"><div class="item-meta"><h4>${esc(r.name)}</h4><span class="pill">${esc(r.category || "Sin categoría")}</span></div><p><strong>Ingredientes:</strong> ${esc(r.ingredients || "Sin detalle")}</p><p style="margin-top:7px"><strong>Preparación:</strong> ${esc(r.instructions || "Sin detalle")}</p><div class="form-actions"><button class="btn danger" type="button" data-delete-recipe="${esc(r.id)}">Eliminar</button></div></article>`).join("")}</div>` : empty("Todavía no hay recetas.")}</section><aside class="note">Las recetas son herramientas de organización: la selección, las porciones y cualquier recomendación deben definirse de manera individual por la profesional.</aside></div>`;
+      const sampleLibraryButton = data.demoSeeded ? `<button class="btn subtle" type="button" data-add-demo-library>Completar biblioteca de ejemplos</button>` : "";
+      return `${heading("Biblioteca", "Recetas", "Crea una biblioteca para seleccionar opciones al armar los planes diarios.", sampleLibraryButton)}<details class="form-card"><summary>＋ Agregar receta</summary><form data-form="recipe"><div class="form-grid"><div class="field"><label>Nombre de la receta *</label><input name="name" required></div><div class="field"><label>Categoría</label><input name="category" placeholder="Desayuno, almuerzo..."></div><div class="field full"><label>Ingredientes</label><textarea name="ingredients"></textarea></div><div class="field full"><label>Preparación / recomendaciones</label><textarea name="instructions"></textarea></div></div><div class="form-actions"><button class="btn solid">Guardar receta</button></div></form></details><div class="grid two-col"><section class="card"><h3>Recetas guardadas (${data.recipes.length})</h3>${data.recipes.length ? `<div class="stack">${data.recipes.map(r => `<article class="item-card"><div class="item-meta"><h4>${esc(r.name)}</h4><span class="pill">${esc(r.category || "Sin categoría")}</span></div><p><strong>Ingredientes:</strong> ${esc(r.ingredients || "Sin detalle")}</p><p style="margin-top:7px"><strong>Preparación:</strong> ${esc(r.instructions || "Sin detalle")}</p><div class="form-actions"><button class="btn danger" type="button" data-delete-recipe="${esc(r.id)}">Eliminar</button></div></article>`).join("")}</div>` : empty("Todavía no hay recetas.")}</section><aside class="note">Las recetas son herramientas de organización: la selección, las porciones y cualquier recomendación deben definirse de manera individual por la profesional.</aside></div>`;
     }
     function exercisesPage() {
-      return `${heading("Biblioteca", "Ejercicios y actividad", "Guarda ideas de actividad para tenerlas disponibles al elaborar un plan.")}<details class="form-card"><summary>＋ Agregar ejercicio / actividad</summary><form data-form="exercise"><div class="form-grid"><div class="field"><label>Nombre *</label><input name="name" required></div><div class="field"><label>Frecuencia o duración sugerida</label><input name="frequency"></div><div class="field full"><label>Notas / adaptación</label><textarea name="notes" placeholder="Consideraciones para revisar con la persona"></textarea></div></div><div class="form-actions"><button class="btn solid">Guardar ejercicio</button></div></form></details><section class="card"><h3>Actividades guardadas (${data.exercises.length})</h3>${data.exercises.length ? `<div class="stack">${data.exercises.map(e => `<article class="item-card"><div class="item-meta"><h4>${esc(e.name)}</h4><button class="btn danger" type="button" data-delete-exercise="${esc(e.id)}">Eliminar</button></div><p><strong>Frecuencia:</strong> ${esc(e.frequency || "Sin especificar")}</p><p style="margin-top:7px">${esc(e.notes || "Sin notas")}</p></article>`).join("")}</div>` : empty("Todavía no hay ejercicios.")}</section>`;
+      const sampleLibraryButton = data.demoSeeded ? `<button class="btn subtle" type="button" data-add-demo-library>Completar biblioteca de ejemplos</button>` : "";
+      return `${heading("Biblioteca", "Ejercicios y actividad", "Guarda ideas de actividad para tenerlas disponibles al elaborar un plan.", sampleLibraryButton)}<details class="form-card"><summary>＋ Agregar ejercicio / actividad</summary><form data-form="exercise"><div class="form-grid"><div class="field"><label>Nombre *</label><input name="name" required></div><div class="field"><label>Frecuencia o duración sugerida</label><input name="frequency"></div><div class="field full"><label>Notas / adaptación</label><textarea name="notes" placeholder="Consideraciones para revisar con la persona"></textarea></div></div><div class="form-actions"><button class="btn solid">Guardar ejercicio</button></div></form></details><section class="card"><h3>Actividades guardadas (${data.exercises.length})</h3>${data.exercises.length ? `<div class="stack">${data.exercises.map(e => `<article class="item-card"><div class="item-meta"><h4>${esc(e.name)}</h4><button class="btn danger" type="button" data-delete-exercise="${esc(e.id)}">Eliminar</button></div><p><strong>Frecuencia:</strong> ${esc(e.frequency || "Sin especificar")}</p><p style="margin-top:7px">${esc(e.notes || "Sin notas")}</p></article>`).join("")}</div>` : empty("Todavía no hay ejercicios.")}</section>`;
     }
     function followupsPage() {
       const ordered = [...data.followups].sort((a, b) => a.date.localeCompare(b.date));
@@ -561,7 +571,7 @@
             <div class="form-actions"><button class="btn solid">Guardar seguimiento</button></div>
           </form>
         </details>
-        <section class="card"><h3>Historial de seguimiento (${ordered.length})</h3>${ordered.length ? `<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Paciente / tema</th><th>Notas</th><th>Estado</th><th></th></tr></thead><tbody>${ordered.map(item => `<tr><td>${esc(formatDate(item.date))}</td><td><strong>${esc(patientName(item.patientId))}</strong><small>${esc(item.topic || "Seguimiento")}</small></td><td>${esc(item.notes || "—")}</td><td><select aria-label="Actualizar estado" data-status-id="${esc(item.id)}">${STATUSES.map(status => `<option${item.status === status ? " selected" : ""}>${status}</option>`).join("")}</select></td><td><button class="btn danger" type="button" data-delete-followup="${esc(item.id)}">Eliminar</button></td></tr>`).join("")}</tbody></table></div>` : empty("Todavía no hay citas registradas.")}</section>`;
+        <section class="card"><h3>Historial de seguimiento (${ordered.length})</h3>${ordered.length ? `<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Paciente / tema</th><th>Notas</th><th>Estado</th><th></th></tr></thead><tbody>${ordered.map(item => `<tr><td><button class="text-button" type="button" data-followup-detail="${esc(item.id)}" aria-label="Abrir detalle de la cita del ${esc(formatDate(item.date))}">${esc(formatDate(item.date))}</button></td><td><button class="text-button followup-open" type="button" data-followup-detail="${esc(item.id)}">${esc(patientName(item.patientId))}</button><small>${esc(item.topic || "Seguimiento")}</small></td><td>${esc(item.notes || "—")}</td><td><select aria-label="Actualizar estado" data-status-id="${esc(item.id)}">${STATUSES.map(status => `<option${item.status === status ? " selected" : ""}>${status}</option>`).join("")}</select></td><td><button class="btn danger" type="button" data-delete-followup="${esc(item.id)}">Eliminar</button></td></tr>`).join("")}</tbody></table></div>` : empty("Todavía no hay citas registradas.")}</section>`;
     }
 
     const firebaseSetupNotice = document.getElementById("firebaseSetupNotice");
@@ -653,7 +663,7 @@
     document.addEventListener("click", async event => {
       const seedDemoButton = event.target.closest("[data-seed-demo]");
       if (seedDemoButton) {
-        if (!confirm("Se crearán 21 pacientes, 21 citas, 2 recetas y 1 ejercicio ficticios para esta cuenta. Esta carga solo se puede hacer una vez. ¿Continuar?")) return;
+        if (!confirm("Se crearán 21 pacientes, 21 citas, 8 recetas y 6 actividades ficticias para esta cuenta. Esta carga solo se puede hacer una vez. ¿Continuar?")) return;
         seedDemoButton.disabled = true;
         try {
           data = await seedDemoWorkspace(currentUser.uid);
@@ -672,12 +682,42 @@
         }
         return;
       }
+      const addDemoLibraryButton = event.target.closest("[data-add-demo-library]");
+      if (addDemoLibraryButton) {
+        addDemoLibraryButton.disabled = true;
+        try {
+          const added = await addDemoLibraryExamples(currentUser.uid);
+          data.recipes.push(...added.recipes);
+          data.exercises.push(...added.exercises);
+          draw();
+          const count = added.recipes.length + added.exercises.length;
+          flash(count ? `Se añadieron ${added.recipes.length} recetas y ${added.exercises.length} actividades de ejemplo.` : "La biblioteca de ejemplos ya está actualizada.");
+        } catch (error) {
+          console.error("Error agregando ejemplos a las bibliotecas:", error);
+          addDemoLibraryButton.disabled = false;
+          flash(error instanceof Error ? error.message : String(error), true);
+        }
+        return;
+      }
       if (event.target.closest("[data-close-followup-dialog]")) {
         document.getElementById("followupDialog").close();
         return;
       }
       if (event.target.id === "followupDialog") {
         event.target.close();
+        return;
+      }
+      const patientHistoryButton = event.target.closest("[data-open-patient-history]");
+      if (patientHistoryButton) {
+        const patient = data.patients.find(item => item.id === patientHistoryButton.dataset.openPatientHistory);
+        if (!patient) {
+          flash("No se encontró la ficha de este paciente.", true);
+          return;
+        }
+        document.getElementById("followupDialog").close();
+        selectedPatientId = patient.id;
+        editingPlanId = "";
+        navTo("pacienteDetalle");
         return;
       }
       const followupCard = event.target.closest("[data-followup-detail]");
@@ -811,7 +851,7 @@
     });
     document.addEventListener("keydown", event => {
       const followupCard = event.target.closest("[data-followup-detail]");
-      if (!followupCard || (event.key !== "Enter" && event.key !== " ")) return;
+      if (!followupCard || followupCard.tagName === "BUTTON" || (event.key !== "Enter" && event.key !== " ")) return;
       event.preventDefault();
       showFollowupDetails(followupCard.dataset.followupDetail);
     });
@@ -866,7 +906,10 @@
           followup.notes = notes;
           followup.planChanges = planChanges;
           const appointmentCard = Array.from(content.querySelectorAll("[data-followup-detail]")).find(card => card.dataset.followupDetail === followup.id);
-          if (appointmentCard) appointmentCard.querySelector("[data-followup-notes]").textContent = notes || "Sin anotaciones registradas";
+          const notesNode = appointmentCard?.querySelector("[data-followup-notes]");
+          const planChangesNode = appointmentCard?.querySelector("[data-followup-plan-changes]");
+          if (notesNode) notesNode.textContent = notes || "Sin anotaciones registradas";
+          if (planChangesNode) planChangesNode.textContent = planChanges || "Sin cambios registrados";
           saveStatus.textContent = "Anotaciones y cambios del plan guardados.";
           return;
         }

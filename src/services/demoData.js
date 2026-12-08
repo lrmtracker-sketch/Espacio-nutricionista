@@ -68,13 +68,76 @@ export function createDemoRecords() {
         category: "Almuerzo",
         ingredients: "Legumbres cocidas, tomate, pepino, hojas verdes y aderezo al gusto.",
         instructions: "Ejemplo de receta ficticia. Revisar tolerancias individuales."
+      },
+      {
+        name: "Yogur con fruta y frutos secos",
+        category: "Desayuno o merienda",
+        ingredients: "Yogur natural, fruta fresca y frutos secos.",
+        instructions: "Combinar los ingredientes y ajustar la selección a las preferencias y necesidades individuales."
+      },
+      {
+        name: "Tostadas con aguacate y huevo",
+        category: "Desayuno",
+        ingredients: "Pan, aguacate, huevo y hierbas al gusto.",
+        instructions: "Tostar el pan, preparar el huevo al gusto y servir con aguacate."
+      },
+      {
+        name: "Bowl de arroz y vegetales",
+        category: "Almuerzo",
+        ingredients: "Arroz cocido, vegetales variados y garbanzos.",
+        instructions: "Servir los ingredientes en un bowl y añadir el aderezo elegido."
+      },
+      {
+        name: "Pescado al horno con vegetales",
+        category: "Cena",
+        ingredients: "Filete de pescado, vegetales de temporada, limón y hierbas.",
+        instructions: "Hornear hasta que el pescado esté bien cocido. Adaptar ingredientes según tolerancias."
+      },
+      {
+        name: "Sopa de lentejas y verduras",
+        category: "Almuerzo o cena",
+        ingredients: "Lentejas, zanahoria, tomate, cebolla y caldo.",
+        instructions: "Cocinar a fuego medio hasta que las lentejas estén tiernas."
+      },
+      {
+        name: "Hummus con vegetales",
+        category: "Merienda",
+        ingredients: "Garbanzos, tahini, limón y vegetales para acompañar.",
+        instructions: "Procesar los garbanzos con tahini y limón. Servir con vegetales."
       }
     ],
-    exercises: [{
-      name: "Caminata",
-      frequency: "Según tolerancia y recomendación profesional.",
-      notes: "Ejemplo de actividad; adaptar a la condición y preferencias de cada persona."
-    }],
+    exercises: [
+      {
+        name: "Caminata",
+        frequency: "Según tolerancia y recomendación profesional.",
+        notes: "Ejemplo de actividad; adaptar a la condición y preferencias de cada persona."
+      },
+      {
+        name: "Movilidad articular suave",
+        frequency: "Duración y frecuencia individualizadas.",
+        notes: "Movimientos cómodos y controlados, ajustados a la movilidad de cada persona."
+      },
+      {
+        name: "Bicicleta estática",
+        frequency: "Según tolerancia y recomendación profesional.",
+        notes: "Ajustar resistencia y duración de forma individual."
+      },
+      {
+        name: "Baile recreativo",
+        frequency: "Al ritmo que resulte cómodo.",
+        notes: "Elegir música y movimientos acordes a las preferencias personales."
+      },
+      {
+        name: "Ejercicios de fuerza adaptados",
+        frequency: "Planificar con orientación profesional.",
+        notes: "Seleccionar ejercicios y cargas de acuerdo con la condición y experiencia."
+      },
+      {
+        name: "Estiramientos guiados",
+        frequency: "Según comodidad y rango de movimiento.",
+        notes: "Evitar movimientos dolorosos y adaptar a las necesidades individuales."
+      }
+    ],
     plans: []
   };
 }

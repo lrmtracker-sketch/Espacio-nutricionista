@@ -104,7 +104,7 @@ export async function downloadPatientPdf({ patientName, plans }) {
   plans.forEach((plan, index) => appendPlanContent(printable, plan, index));
   appendText(printable, "footer", "Contenido elaborado de forma individual. No sustituye la consulta profesional.").className = "nutrition-pdf-footer";
 
-  Object.assign(printable.style, { position: "fixed", left: "-10000px", top: "0", zIndex: "-1" });
+  printable.style.visibility = "hidden";
   document.body.append(printable);
   try {
     if (document.fonts?.ready) await document.fonts.ready;
@@ -113,7 +113,16 @@ export async function downloadPatientPdf({ patientName, plans }) {
       .set({
         margin: 10,
         image: { type: "jpeg", quality: 0.96 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#fff", windowWidth: 720 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#fff",
+          windowWidth: 720,
+          onclone: clonedDocument => {
+            const clonedPrintable = clonedDocument.querySelector(".nutrition-pdf");
+            if (clonedPrintable) clonedPrintable.style.visibility = "visible";
+          }
+        },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
         pagebreak: { mode: ["css", "legacy"], avoid: [".nutrition-pdf-card"] }
       })

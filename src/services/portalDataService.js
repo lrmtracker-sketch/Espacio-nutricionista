@@ -165,6 +165,32 @@ export async function seedDemoWorkspace(ownerUid) {
   });
 }
 
+export async function addDemoLibraryExamples(ownerUid) {
+  if (!ownerUid) throw new Error("Se requiere una cuenta autenticada para agregar ejemplos.");
+  const currentData = await loadPortalData(ownerUid);
+  if (!currentData.demoSeeded) {
+    throw new Error("Esta opción solo está disponible para espacios con datos ficticios.");
+  }
+
+  const fixtures = createDemoRecords();
+  const recipeNames = new Set(currentData.recipes.map(recipe => String(recipe.name || "").trim().toLowerCase()));
+  const exerciseNames = new Set(currentData.exercises.map(exercise => String(exercise.name || "").trim().toLowerCase()));
+  const recipes = fixtures.recipes
+    .filter(recipe => !recipeNames.has(recipe.name.trim().toLowerCase()))
+    .map(recipe => ({ id: newRecordId("recipes"), ...recipe }));
+  const exercises = fixtures.exercises
+    .filter(exercise => !exerciseNames.has(exercise.name.trim().toLowerCase()))
+    .map(exercise => ({ id: newRecordId("exercises"), ...exercise }));
+
+  await commitPortalChanges(ownerUid, {
+    create: [
+      ...recipes.map(({ id, ...record }) => ({ type: "recipes", id, data: record })),
+      ...exercises.map(({ id, ...record }) => ({ type: "exercises", id, data: record }))
+    ]
+  });
+  return { recipes, exercises };
+}
+
 export async function ensureUserProfile(user, displayName = "") {
   const firestore = requireDatabase();
   const profileRef = doc(firestore, "users", user.uid);
