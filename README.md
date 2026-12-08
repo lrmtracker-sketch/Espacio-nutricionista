@@ -89,8 +89,10 @@ Configura `VITE_N8N_FORM_URL` en `.env.local` y en las variables de build de
 Cloudflare Pages, y vuelve a desplegar. Debe ser la URL del Form Trigger de n8n;
 `/form-test/` solo funciona mientras el trigger está escuchando. El navegador
 envía `multipart/form-data` con los campos `Nombre del paciente`, `Correo del
-paciente` y `Plan en PDF`. Se incluyen únicamente el PDF de los planes guardados,
-el nombre y el correo; las notas de seguimiento y la ficha clínica no se envían.
+paciente`, `cliente_nombre`, `cliente_email` y `Plan en PDF`. Los dos campos
+`cliente_*` son alias para workflows que ya usan esos nombres en sus expresiones
+de Gmail. Se incluyen únicamente el PDF de los planes guardados, el nombre y el
+correo; las notas de seguimiento y la ficha clínica no se envían.
 
 El navegador requiere que n8n permita CORS para el origen de Cloudflare Pages.
 Como `VITE_N8N_FORM_URL` queda visible en el código descargado por el navegador,

@@ -3,6 +3,8 @@ const FORM_URL = import.meta.env.VITE_N8N_FORM_URL;
 const FORM_FIELDS = Object.freeze({
   patientName: "Nombre del paciente",
   patientEmail: "Correo del paciente",
+  workflowPatientName: "cliente_nombre",
+  workflowPatientEmail: "cliente_email",
   planPdf: "Plan en PDF"
 });
 
@@ -23,6 +25,8 @@ export async function submitPlanToN8n({ patientName, patientEmail, pdf }) {
   const formData = new FormData();
   formData.set(FORM_FIELDS.patientName, patientName);
   formData.set(FORM_FIELDS.patientEmail, patientEmail);
+  formData.set(FORM_FIELDS.workflowPatientName, patientName);
+  formData.set(FORM_FIELDS.workflowPatientEmail, patientEmail);
   formData.set(FORM_FIELDS.planPdf, pdf, pdf.name);
 
   let response;
