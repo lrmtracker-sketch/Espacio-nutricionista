@@ -1,7 +1,7 @@
 # Espacio Nutricionista
 
 The public website is available at `/`; the professional portal is `/portal.html`.
-Vite builds both pages for Netlify.
+Vite builds both static pages into `dist/` for Cloudflare Pages.
 
 ## Local setup
 
@@ -19,17 +19,62 @@ Vite builds both pages for Netlify.
 Firebase project IDs are lowercase and globally unique. The ID in `.env.example`
 is only a candidate; replace it with the ID assigned by Firebase Console.
 
-## Netlify
+## Patient photo storage
 
-Netlify reads `netlify.toml` to run `npm run build` and publish `dist/`. Add each
-`VITE_FIREBASE_*` value from the Firebase Web app config to the site's environment
-variables, then redeploy.
+Patient photos use a separate Supabase Storage Free project (1 GB included file
+storage). Supabase Free projects may pause after a week of inactivity. Create a
+Supabase project, then:
+
+1. In Supabase Authentication > Third-Party Auth, add Firebase and enter the
+   Firebase project ID.
+2. Open `supabase/patient-images.sql`, replace `YOUR_FIREBASE_PROJECT_ID` with
+   the Firebase project ID, and run the script in the Supabase SQL Editor. It
+   creates a private bucket with a 5 MB per-file limit and owner-only policies.
+3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to `.env.local`.
+   Add the same values to Cloudflare Pages build variables and redeploy. The
+   publishable key is intended for browser use; never expose a Supabase
+   `service_role` key.
+4. Supabase requires Firebase ID tokens to include the `role: authenticated`
+   custom claim. Using Firebase Admin credentials kept outside the repository,
+   run this PowerShell setup for existing Firebase users:
+
+   ```powershell
+   $env:FIREBASE_PROJECT_ID = "your-firebase-project-id"
+   $env:GOOGLE_APPLICATION_CREDENTIALS = "C:\secure\firebase-admin.json"
+   node scripts/setSupabaseRoleClaim.js
+   ```
+
+   Sign out and back in to refresh the Firebase ID token. Run the script again
+   when you add Firebase users, or configure a Firebase sign-in function to set
+   the claim automatically.
+
+The patient record stores only the photo's private object path. The portal uses
+short-lived signed URLs to display photos; supported formats are JPG, PNG, and
+WebP. Review the [Supabase Free plan](https://supabase.com/pricing) and your
+privacy, consent, retention, and data-region requirements before uploading
+identifiable patient images.
+
+## Cloudflare Pages (Workers & Pages)
+
+This project is a static Vite site. In Cloudflare, create a **Pages** project
+from the repository under **Workers & Pages** and configure:
+
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Root directory: the repository root
+
+In the Pages project's **Settings → Environment variables**, add all
+`VITE_FIREBASE_*` values from the Firebase Web app config and
+`VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`. Set them for each
+environment you use (Production and Preview), then trigger a new deployment.
+Vite embeds these `VITE_*` values during the build, so changing them requires
+redeploying.
 
 The browser Firebase config is public. Firestore security rules, not the Web API
 key, restrict access: every app record is scoped to the authenticated user's
-`ownerUid`. Never put a Firebase service-account key in this frontend or in a
-`VITE_*` variable. The current app does not need Firebase Admin or a Netlify
-Function for ordinary data access.
+`ownerUid`. The Supabase publishable key is also public; Storage RLS policies
+restrict photos to their owner's Firebase UID. Never put a Firebase service-account
+key or Supabase `service_role` key in this frontend or in a `VITE_*` variable.
 
 ## Planes nutricionales en PDF
 
@@ -55,6 +100,8 @@ activities without changing patient data or existing library entries.
 - `appointments/{id}`: appointments, notes, and plan-change annotations
 - `plans/{id}`: patient plans with recipe and exercise IDs
 - `recipes/{id}` and `exercises/{id}`: the professional's libraries
+- `patients/{id}.photoPath`: private Supabase Storage object path, when a photo is uploaded
 
-Do not store real patient information until the Firebase project region, access
-rules, backups, and applicable privacy requirements have been reviewed.
+Do not store real patient information or photos until the Firebase and Supabase
+project regions, access rules, backups, consent, and applicable privacy
+requirements have been reviewed.
