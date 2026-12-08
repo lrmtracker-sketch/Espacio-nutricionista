@@ -65,10 +65,10 @@ from the repository under **Workers & Pages** and configure:
 
 In the Pages project's **Settings → Environment variables**, add all
 `VITE_FIREBASE_*` values from the Firebase Web app config and
-`VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`. Set them for each
-environment you use (Production and Preview), then trigger a new deployment.
-Vite embeds these `VITE_*` values during the build, so changing them requires
-redeploying.
+`VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`. If using the n8n option,
+also add `VITE_N8N_FORM_URL`. Set them for each environment you use (Production
+and Preview), then trigger a new deployment. Vite embeds these `VITE_*` values
+during the build, so changing them requires redeploying.
 
 The browser Firebase config is public. Firestore security rules, not the Web API
 key, restrict access: every app record is scoped to the authenticated user's
@@ -79,9 +79,22 @@ key or Supabase `service_role` key in this frontend or in a `VITE_*` variable.
 ## Planes nutricionales en PDF
 
 Los planes se crean y modifican desde la ficha de cada paciente, combinando
-recetas y actividades de las bibliotecas. **Descargar planes en PDF** genera en
-el navegador un documento con los planes guardados del paciente y el diseño de
-la marca del sitio. El envío a n8n está desactivado por ahora.
+recetas y actividades de las bibliotecas. Desde la ficha se puede escoger entre
+generar y descargar el PDF en la app, o enviarlo al workflow de n8n.
+
+### Opción de envío a n8n
+
+Configura `VITE_N8N_FORM_URL` en `.env.local` y en las variables de build de
+Cloudflare Pages, y vuelve a desplegar. Debe ser la URL del Form Trigger de n8n;
+`/form-test/` solo funciona mientras el trigger está escuchando. El navegador
+envía `multipart/form-data` con los campos `Nombre del paciente`, `Correo del
+paciente` y `Plan en PDF`. Se incluyen únicamente el PDF de los planes guardados,
+el nombre y el correo; las notas de seguimiento y la ficha clínica no se envían.
+
+El navegador requiere que n8n permita CORS para el origen de Cloudflare Pages.
+Como `VITE_N8N_FORM_URL` queda visible en el código descargado por el navegador,
+no la trates como una clave secreta. Revisa el control de acceso y la privacidad
+del workflow antes de enviar datos reales de pacientes.
 
 The portal starts with an empty Firestore workspace. Existing browser `localStorage`
 demo records are not uploaded or changed automatically.

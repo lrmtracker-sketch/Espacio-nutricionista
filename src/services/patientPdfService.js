@@ -54,9 +54,9 @@ function appendPlanContent(section, plan, index) {
   section.append(planSection);
 }
 
-export async function downloadPatientPdf({ patientName, plans }) {
+export async function createPatientPdf({ patientName, plans }) {
   if (!Array.isArray(plans) || plans.length === 0) {
-    throw new Error("Este paciente todavía no tiene planes para descargar.");
+    throw new Error("Este paciente todavía no tiene planes para generar un PDF.");
   }
   const hasPlanContent = plans.some(plan =>
     plan.recipes?.length || plan.exercises?.length || String(plan.notes || "").trim()
@@ -134,15 +134,20 @@ export async function downloadPatientPdf({ patientName, plans }) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "") || "paciente";
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `plan-nutricional-${safeName}.pdf`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return new File([blob], `plan-nutricional-${safeName}.pdf`, { type: "application/pdf" });
   } finally {
     printable.remove();
   }
+}
+
+export async function downloadPatientPdf(options) {
+  const pdf = await createPatientPdf(options);
+  const url = URL.createObjectURL(pdf);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = pdf.name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
