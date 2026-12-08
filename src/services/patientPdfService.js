@@ -104,8 +104,6 @@ export async function createPatientPdf({ patientName, plans }) {
   plans.forEach((plan, index) => appendPlanContent(printable, plan, index));
   appendText(printable, "footer", "Contenido elaborado de forma individual. No sustituye la consulta profesional.").className = "nutrition-pdf-footer";
 
-  printable.style.visibility = "hidden";
-  document.body.append(printable);
   try {
     if (document.fonts?.ready) await document.fonts.ready;
     const { default: html2pdf } = await import("html2pdf.js");
@@ -117,11 +115,7 @@ export async function createPatientPdf({ patientName, plans }) {
           scale: 2,
           useCORS: true,
           backgroundColor: "#fff",
-          windowWidth: 720,
-          onclone: clonedDocument => {
-            const clonedPrintable = clonedDocument.querySelector(".nutrition-pdf");
-            if (clonedPrintable) clonedPrintable.style.visibility = "visible";
-          }
+          windowWidth: 720
         },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
         pagebreak: { mode: ["css", "legacy"], avoid: [".nutrition-pdf-card"] }
