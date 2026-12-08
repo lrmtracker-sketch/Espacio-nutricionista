@@ -31,22 +31,12 @@ key, restrict access: every app record is scoped to the authenticated user's
 `VITE_*` variable. The current app does not need Firebase Admin or a Netlify
 Function for ordinary data access.
 
-## Enviar planes PDF a n8n
+## Planes nutricionales en PDF
 
-El botón **Enviar a formato automático** genera un PDF centrado en los planes
-nutricionales del paciente y lo envía como `multipart/form-data` al Form Trigger
-existente. Los campos son `Nombre del paciente`, `Correo del paciente` y
-`Plan en PDF`; sus nombres se centralizan en `src/services/n8nFormService.js`.
-No se envían la ficha clínica ni los seguimientos como documentos, para que el
-workflow reciba un plan y no lo clasifique como una guía.
-
-Configura `VITE_N8N_FORM_URL` en `.env.local` y en las variables de entorno de
-Cloudflare Pages, y vuelve a desplegar. Usa la URL de producción del workflow
-original activo; `/form-test/` solo funciona mientras el Form Trigger está
-escuchando. La aplicación acepta respuestas HTTP 200 o 302 y muestra el estado y
-cuerpo de error de otras respuestas. El PDF final se envía por correo después
-de la aprobación. Para leer la respuesta desde el navegador, n8n también debe
-permitir por CORS el origen de la aplicación.
+Los planes se crean y modifican desde la ficha de cada paciente, combinando
+recetas y actividades de las bibliotecas. **Descargar planes en PDF** genera en
+el navegador un documento con los planes guardados del paciente y el diseño de
+la marca del sitio. El envío a n8n está desactivado por ahora.
 
 The portal starts with an empty Firestore workspace. Existing browser `localStorage`
 demo records are not uploaded or changed automatically.
