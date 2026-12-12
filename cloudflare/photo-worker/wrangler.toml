@@ -1,0 +1,12 @@
+name = "espacio-photo-worker"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# Keep the Firebase project ID exact and origins as scheme plus hostname only.
+[[r2_buckets]]
+binding = "PATIENT_PHOTOS"
+bucket_name = "espacio-patient-photos"
+
+[vars]
+FIREBASE_PROJECT_ID = "espacio-nutricionista"
+ALLOWED_ORIGINS = "https://espacio-nutricionista.pages.dev"

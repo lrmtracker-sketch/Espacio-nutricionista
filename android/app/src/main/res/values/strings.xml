@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Espacio Nutricionista</string>
+    <string name="title_activity_main">Espacio Nutricionista</string>
+    <string name="package_name">com.espacionutricionista.app</string>
+    <string name="custom_url_scheme">com.espacionutricionista.app</string>
+</resources>

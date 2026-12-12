@@ -22,9 +22,12 @@ is only a candidate; replace it with the ID assigned by Firebase Console.
 ## Patient progress photo storage
 
 Progress photos are attached to a patient's appointment, alongside weight,
-waist, hip, and body-fat measurements. They use a separate Supabase Storage Free
-project (1 GB included file storage). Supabase Free projects may pause after a
-week of inactivity. Create a Supabase project, then:
+waist, hip, and body-fat measurements. Supabase Storage remains the default
+provider and serves existing photo paths. The optional R2 pilot routes new
+browser uploads through a private Cloudflare Worker; Android uploads continue
+using Supabase so its native background worker keeps one provider.
+
+Create a Supabase project, then:
 
 1. In Supabase Authentication > Third-Party Auth, add Firebase and enter the
    Firebase project ID.
@@ -55,6 +58,57 @@ WebP, with a 5 MB limit per image. Review the [Supabase Free plan](https://supab
 and your privacy, consent, retention, and data-region requirements before
 uploading identifiable patient images.
 
+### Optional private R2 photo pilot
+
+The pilot is opt-in. Leave `VITE_PHOTO_WORKER_URL` empty to keep uploads on
+Supabase. It does not migrate existing photos or change Android uploads.
+
+Cloudflare is asking this account for a credit card to enable R2. Do not add a
+card if you want to avoid billing setup for now; keep using Supabase and defer
+the remote R2 pilot until production readiness. The local Worker tests do not
+require an R2 account or payment method.
+
+When you decide to enable R2, first confirm the account's billing terms and
+whether you are comfortable providing the requested payment method. Only then
+continue with the deployment steps below.
+
+1. In `cloudflare/photo-worker/wrangler.toml`, replace the Firebase project ID
+   and `ALLOWED_ORIGINS` with the exact production/preview portal origins you
+   intend to allow. Create the private bucket configured there:
+
+   ```powershell
+   Set-Location cloudflare\photo-worker
+   npx wrangler login
+   npx wrangler r2 bucket create espacio-patient-photos
+   ```
+
+2. Set a random `PHOTO_URL_SECRET` of at least 32 bytes through Wrangler's
+   secret prompt, then deploy the Worker:
+
+   ```powershell
+   npx wrangler secret put PHOTO_URL_SECRET
+   npx wrangler deploy
+   ```
+
+   Do not put this secret in `.env.local`, Pages variables, or source control.
+   The Worker uses the Firebase ID token to read the user's profile and patient
+   from Firestore, so the existing `ownerUid` rules remain authoritative.
+3. Set `VITE_PHOTO_WORKER_URL` to the deployed Worker URL in `.env.local` and
+   Cloudflare Pages build variables, then rebuild/redeploy the SPA. This URL is
+   public by design; authentication is performed per request. Worker URLs for
+   R2 photos expire after five minutes. Existing Supabase paths continue to
+   use Supabase signed URLs.
+4. Validate with synthetic data before using real patient photos. The Worker
+   checks image signatures, limits files to 5 MB, and uses an operation ID for
+   retry-safe uploads. A configured Worker with a missing R2 binding falls
+   back to Supabase; transient network/server failures do not silently fall
+   back, so the local outbox can retry without splitting one upload.
+
+The R2 pilot is not deployed or provisioned. Its remote setup is intentionally
+deferred until production readiness; do not start bulk migration until a
+synthetic upload, signed read, deletion, and retry have been verified against
+the configured Cloudflare account.
+
 ## Cloudflare Pages (Workers & Pages)
 
 This project is a static Vite site. In Cloudflare, create a **Pages** project
@@ -66,16 +120,33 @@ from the repository under **Workers & Pages** and configure:
 
 In the Pages project's **Settings → Environment variables**, add all
 `VITE_FIREBASE_*` values from the Firebase Web app config and
-`VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`. If using the n8n option,
-also add `VITE_N8N_FORM_URL`. Set them for each environment you use (Production
-and Preview), then trigger a new deployment. Vite embeds these `VITE_*` values
-during the build, so changing them requires redeploying.
+`VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`. If using R2, also add
+`VITE_PHOTO_WORKER_URL`. If using the n8n option, add `VITE_N8N_FORM_URL`. Set
+them for each environment you use (Production and Preview), then trigger a new
+deployment. Vite embeds these `VITE_*` values during the build, so changing
+them requires redeploying.
 
 The browser Firebase config is public. Firestore security rules, not the Web API
 key, restrict access: every app record is scoped to the authenticated user's
 `ownerUid`. The Supabase publishable key is also public; Storage RLS policies
 restrict photos to their owner's Firebase UID. Never put a Firebase service-account
 key or Supabase `service_role` key in this frontend or in a `VITE_*` variable.
+
+## Android local-data protection
+
+On Android, the portal uses SQLCipher for its SQLite database. The database key
+is generated locally and stored in Android Keystore-protected encrypted
+preferences; the background sync worker uses the same protected key. On first
+startup, an existing plaintext database is exported, imported into an encrypted
+database, and verified before the old database is deleted. If migration or
+verification fails, startup reports an error and the old database is retained.
+
+Automatic Android backup is disabled so the database cannot be restored without
+its Keystore key. This also means clearing app data or uninstalling the app can
+permanently remove local-only records, pending sync operations, and photos.
+Reconnect and wait for pending changes to sync before clearing or reinstalling.
+Photos are stored in the app's private filesystem directory, but their image
+bytes are not individually encrypted by this SQLite protection.
 
 ## Planes nutricionales en PDF
 

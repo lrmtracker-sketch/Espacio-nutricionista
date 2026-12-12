@@ -10,6 +10,10 @@ service cloud.firestore {
       return signedIn() && data.ownerUid == request.auth.uid;
     }
 
+    function canReadRecord() {
+      return signedIn() && (resource == null || owns(resource.data));
+    }
+
     function canCreate() {
       return owns(request.resource.data);
     }
@@ -41,31 +45,36 @@ service cloud.firestore {
     }
 
     match /patients/{recordId} {
-      allow read, delete: if owns(resource.data);
+      allow read: if canReadRecord();
+      allow delete: if owns(resource.data);
       allow create: if canCreate();
       allow update: if canUpdate();
     }
 
     match /appointments/{recordId} {
-      allow read, delete: if owns(resource.data);
+      allow read: if canReadRecord();
+      allow delete: if owns(resource.data);
       allow create: if canCreate();
       allow update: if canUpdate();
     }
 
     match /plans/{recordId} {
-      allow read, delete: if owns(resource.data);
+      allow read: if canReadRecord();
+      allow delete: if owns(resource.data);
       allow create: if canCreate();
       allow update: if canUpdate();
     }
 
     match /recipes/{recordId} {
-      allow read, delete: if owns(resource.data);
+      allow read: if canReadRecord();
+      allow delete: if owns(resource.data);
       allow create: if canCreate();
       allow update: if canUpdate();
     }
 
     match /exercises/{recordId} {
-      allow read, delete: if owns(resource.data);
+      allow read: if canReadRecord();
+      allow delete: if owns(resource.data);
       allow create: if canCreate();
       allow update: if canUpdate();
     }

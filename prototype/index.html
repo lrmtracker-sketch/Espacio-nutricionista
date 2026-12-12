@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Prototipo offline - Espacio</title>
+  </head>
+  <body>
+    <main>
+      <h1>Prototipo Capacitor + SQLite</h1>
+      <label>
+        Email
+        <input id="email" type="email" autocomplete="username" />
+      </label>
+      <label>
+        Contraseña
+        <input id="password" type="password" autocomplete="current-password" />
+      </label>
+      <button id="login">Iniciar sesión</button>
+      <button id="take-photo">Tomar foto</button>
+      <button id="sync">Sincronizar pendientes</button>
+      <button id="toggle-offline">Simular offline</button>
+      <pre id="status">Iniciando...</pre>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

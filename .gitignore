@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-android/
 .env
 .env.*
 !.env.example
+cloudflare/photo-worker/.dev.vars

@@ -1,0 +1,17 @@
+{
+  "appId": "com.espacionutricionista.app",
+  "appName": "Espacio Nutricionista",
+  "webDir": "dist-android",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto",
+    "loggingBehavior": "none"
+  },
+  "plugins": {
+    "CapacitorSQLite": {
+      "androidIsEncryption": true
+    }
+  }
+}

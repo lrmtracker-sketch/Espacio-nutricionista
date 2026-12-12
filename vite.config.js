@@ -4,15 +4,20 @@ import { defineConfig } from "vite";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 
-export default defineConfig({
-  build: {
-    rollupOptions: {
-      input: {
-        main: resolve(projectRoot, "index.html"),
-        landing: resolve(projectRoot, "landing.html"),
-        portal: resolve(projectRoot, "portal.html"),
-        odonto: resolve(projectRoot, "odonto.html")
+export default defineConfig(({ mode }) => {
+  const isAndroidBuild = mode === "android";
+
+  return {
+    build: {
+      outDir: isAndroidBuild ? "dist-android" : "dist",
+      rollupOptions: {
+        input: {
+          main: resolve(projectRoot, isAndroidBuild ? "portal.html" : "index.html"),
+          landing: resolve(projectRoot, "landing.html"),
+          ...(isAndroidBuild ? {} : { portal: resolve(projectRoot, "portal.html") }),
+          odonto: resolve(projectRoot, "odonto.html")
+        }
       }
     }
-  }
+  };
 });
