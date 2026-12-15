@@ -24,6 +24,280 @@ service cloud.firestore {
         && request.resource.data.ownerUid == resource.data.ownerUid;
     }
 
+    function patientPath(patientId) {
+      return /databases/$(database)/documents/patients/$(patientId);
+    }
+
+    function planTemplatePath(templateId) {
+      return /databases/$(database)/documents/planTemplates/$(templateId);
+    }
+
+    function planAssignmentPath(assignmentId) {
+      return /databases/$(database)/documents/planAssignments/$(assignmentId);
+    }
+
+    function assignmentSlotId(patientId, planType) {
+      return "__assignment_slot__" + patientId + "__" + planType;
+    }
+
+    function assignmentSlotPath(patientId, planType) {
+      return planAssignmentPath(assignmentSlotId(patientId, planType));
+    }
+
+    function validPlanSnapshot(snapshot, planType) {
+      return snapshot is map
+        && snapshot.keys().hasAll(["type", "name"])
+        && snapshot.type == planType
+        && snapshot.name is string
+        && snapshot.name.size() > 0
+        && (
+          (planType == "nutrition"
+            && "meals" in snapshot
+            && snapshot.meals is list)
+          || (planType == "training"
+            && "activities" in snapshot
+            && snapshot.activities is list)
+        );
+    }
+
+    function validPlanTemplate(data) {
+      return data.keys().hasAll(["ownerUid", "type", "version", "status", "snapshot", "updatedAt"])
+        && data.keys().hasOnly([
+          "ownerUid", "type", "version", "status", "snapshot",
+          "createdAt", "updatedAt", "archivedAt", "operationId"
+        ])
+        && data.ownerUid == request.auth.uid
+        && data.type in ["nutrition", "training"]
+        && data.version is int
+        && data.version > 0
+        && data.status in ["active", "archived"]
+        && validPlanSnapshot(data.snapshot, data.type)
+        && data.updatedAt is timestamp
+        && (
+          (data.status == "archived"
+            && "archivedAt" in data
+            && data.archivedAt is timestamp)
+          || (data.status == "active"
+            && (!("archivedAt" in data) || data.archivedAt == null))
+        );
+    }
+
+    function validNewPlanTemplate(data) {
+      return validPlanTemplate(data)
+        && data.version == 1
+        && data.status == "active"
+        && data.createdAt is timestamp
+        && !("archivedAt" in data);
+    }
+
+    function validPlanTemplateUpdate() {
+      let updated = request.resource.data;
+      let changed = updated.diff(resource.data).affectedKeys();
+      return owns(resource.data)
+        && owns(updated)
+        && updated.ownerUid == resource.data.ownerUid
+        && updated.type == resource.data.type
+        && changed.hasOnly(["snapshot", "version", "status", "archivedAt", "updatedAt"])
+        && validPlanTemplate(updated)
+        && (
+          (updated.status != resource.data.status
+            && updated.snapshot == resource.data.snapshot
+            && updated.version == resource.data.version)
+          || (updated.status == resource.data.status
+            && updated.get("archivedAt", null) == resource.data.get("archivedAt", null)
+            && (
+              (updated.snapshot == resource.data.snapshot
+                && updated.version == resource.data.version)
+              || (updated.snapshot != resource.data.snapshot
+                && updated.version == resource.data.version + 1)
+            ))
+        );
+    }
+
+    function sameOwnerPatient(patientId) {
+      let path = patientPath(patientId);
+      return exists(path) && get(path).data.ownerUid == request.auth.uid;
+    }
+
+    function validPlanAssignmentSnapshot(data) {
+      return data.keys().hasAll([
+          "ownerUid", "patientId", "type", "templateVersion", "planSnapshot",
+          "status", "assignedAt", "effectiveFrom"
+        ])
+        && data.keys().hasOnly([
+          "id", "ownerUid", "patientId", "type", "templateId", "sourceTemplateId",
+          "templateVersion", "planSnapshot", "status", "assignedAt",
+          "effectiveFrom", "effectiveTo", "version", "updatedAt", "operationId"
+        ])
+        && data.ownerUid == request.auth.uid
+        && data.patientId is string
+        && data.type in ["nutrition", "training"]
+        && data.templateVersion is int
+        && data.templateVersion > 0
+        && validPlanSnapshot(data.planSnapshot, data.type)
+        && data.status == "current"
+        && data.assignedAt is timestamp
+        && data.effectiveFrom is string
+        && data.effectiveFrom.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+        && (!("effectiveTo" in data) || data.effectiveTo == null)
+        && sameOwnerPatient(data.patientId)
+        && (
+          (("templateId" in data)
+            && !("sourceTemplateId" in data)
+            && validDirectTemplateReference(data))
+          || (!("templateId" in data)
+            && ("sourceTemplateId" in data)
+            && validPersonalizedTemplateReference(data))
+        );
+    }
+
+    function validDirectTemplateReference(data) {
+      let path = planTemplatePath(data.templateId);
+      return data.templateId is string
+        && exists(path)
+        && get(path).data.ownerUid == request.auth.uid
+        && get(path).data.type == data.type
+        && get(path).data.status == "active"
+        && get(path).data.version == data.templateVersion
+        && data.planSnapshot == get(path).data.snapshot;
+    }
+
+    function validPersonalizedTemplateReference(data) {
+      let path = planTemplatePath(data.sourceTemplateId);
+      return data.sourceTemplateId is string
+        && exists(path)
+        && get(path).data.ownerUid == request.auth.uid
+        && get(path).data.type == data.type;
+    }
+
+    function validCurrentAssignmentAfter(data, assignmentId) {
+      let path = planAssignmentPath(assignmentId);
+      return existsAfter(path)
+        && getAfter(path).data.ownerUid == request.auth.uid
+        && getAfter(path).data.patientId == data.patientId
+        && getAfter(path).data.type == data.type
+        && getAfter(path).data.status == "current"
+        && validPlanSnapshot(getAfter(path).data.planSnapshot, data.type);
+    }
+
+    function validSlotShape(data, recordId) {
+      return data.keys().hasAll([
+          "recordKind", "ownerUid", "patientId", "type", "currentAssignmentId"
+        ])
+        && data.keys().hasOnly([
+          "recordKind", "ownerUid", "patientId", "type",
+          "currentAssignmentId", "operationId", "updatedAt"
+        ])
+        && data.recordKind == "assignment-slot"
+        && data.ownerUid == request.auth.uid
+        && data.patientId is string
+        && data.type in ["nutrition", "training"]
+        && recordId == assignmentSlotId(data.patientId, data.type)
+        && sameOwnerPatient(data.patientId)
+        && (
+          data.currentAssignmentId == null
+          || (
+            data.currentAssignmentId is string
+            && validCurrentAssignmentAfter(data, data.currentAssignmentId)
+          )
+        );
+    }
+
+    function validAssignmentCreate(data, recordId) {
+      let slotPath = assignmentSlotPath(data.patientId, data.type);
+      let slotAfter = getAfter(slotPath).data;
+      return validPlanAssignmentSnapshot(data)
+        && slotAfter.recordKind == "assignment-slot"
+        && slotAfter.ownerUid == request.auth.uid
+        && slotAfter.patientId == data.patientId
+        && slotAfter.type == data.type
+        && slotAfter.currentAssignmentId == recordId
+        && (!exists(slotPath)
+          || (
+            owns(get(slotPath).data)
+            && get(slotPath).data.recordKind == "assignment-slot"
+            && get(slotPath).data.patientId == data.patientId
+            && get(slotPath).data.type == data.type
+            && get(slotPath).data.currentAssignmentId != recordId
+            && existsAfter(planAssignmentPath(get(slotPath).data.currentAssignmentId))
+            && getAfter(planAssignmentPath(get(slotPath).data.currentAssignmentId)).data.ownerUid
+              == request.auth.uid
+            && getAfter(planAssignmentPath(get(slotPath).data.currentAssignmentId)).data.patientId
+              == data.patientId
+            && getAfter(planAssignmentPath(get(slotPath).data.currentAssignmentId)).data.type
+              == data.type
+            && getAfter(planAssignmentPath(get(slotPath).data.currentAssignmentId)).data.status
+              == "ended"
+            && getAfter(planAssignmentPath(get(slotPath).data.currentAssignmentId)).data.effectiveTo
+              == data.effectiveFrom
+            && data.effectiveFrom
+              >= getAfter(planAssignmentPath(get(slotPath).data.currentAssignmentId)).data.effectiveFrom
+          ));
+    }
+
+    function validAssignmentEnd(recordId) {
+      let updated = request.resource.data;
+      let slotPath = assignmentSlotPath(resource.data.patientId, resource.data.type);
+      let slotAfter = getAfter(slotPath).data;
+      return owns(resource.data)
+        && owns(updated)
+        && resource.data.status == "current"
+        && updated.status == "ended"
+        && updated.ownerUid == resource.data.ownerUid
+        && updated.patientId == resource.data.patientId
+        && updated.type == resource.data.type
+        && updated.diff(resource.data).affectedKeys()
+          .hasOnly(["status", "effectiveTo", "version", "updatedAt"])
+        && updated.effectiveTo is string
+        && updated.effectiveTo.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+        && updated.effectiveTo >= resource.data.effectiveFrom
+        && slotAfter.recordKind == "assignment-slot"
+        && slotAfter.ownerUid == request.auth.uid
+        && slotAfter.patientId == resource.data.patientId
+        && slotAfter.type == resource.data.type
+        && (
+          slotAfter.currentAssignmentId == null
+          || (
+            slotAfter.currentAssignmentId is string
+            && slotAfter.currentAssignmentId != recordId
+            && existsAfter(planAssignmentPath(slotAfter.currentAssignmentId))
+            && getAfter(planAssignmentPath(slotAfter.currentAssignmentId)).data.ownerUid
+              == request.auth.uid
+            && getAfter(planAssignmentPath(slotAfter.currentAssignmentId)).data.patientId
+              == resource.data.patientId
+            && getAfter(planAssignmentPath(slotAfter.currentAssignmentId)).data.type
+              == resource.data.type
+            && getAfter(planAssignmentPath(slotAfter.currentAssignmentId)).data.status
+              == "current"
+            && getAfter(planAssignmentPath(slotAfter.currentAssignmentId)).data.effectiveFrom
+              == updated.effectiveTo
+          )
+        );
+    }
+
+    function validSlotCreate(data, recordId) {
+      return validSlotShape(data, recordId)
+        && data.currentAssignmentId is string
+        && !exists(assignmentSlotPath(data.patientId, data.type));
+    }
+
+    function validSlotUpdate(data, recordId) {
+      let previous = resource.data;
+      let previousAssignmentPath = planAssignmentPath(previous.currentAssignmentId);
+      return owns(previous)
+        && data.ownerUid == previous.ownerUid
+        && data.patientId == previous.patientId
+        && data.type == previous.type
+        && data.recordKind == previous.recordKind
+        && data.diff(previous).affectedKeys()
+          .hasOnly(["currentAssignmentId", "operationId", "updatedAt"])
+        && data.currentAssignmentId != previous.currentAssignmentId
+        && validSlotShape(data, recordId)
+        && existsAfter(previousAssignmentPath)
+        && getAfter(previousAssignmentPath).data.ownerUid == request.auth.uid
+        && getAfter(previousAssignmentPath).data.status == "ended";
+    }
+
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
       allow create: if signedIn()
@@ -46,9 +320,42 @@ service cloud.firestore {
 
     match /patients/{recordId} {
       allow read: if canReadRecord();
-      allow delete: if owns(resource.data);
+      allow delete: if owns(resource.data)
+        && !existsAfter(assignmentSlotPath(recordId, "nutrition"))
+        && !existsAfter(assignmentSlotPath(recordId, "training"));
       allow create: if canCreate();
       allow update: if canUpdate();
+    }
+
+    match /planTemplates/{recordId} {
+      allow read: if canReadRecord();
+      allow create: if signedIn() && validNewPlanTemplate(request.resource.data);
+      allow update: if validPlanTemplateUpdate();
+      allow delete: if false;
+    }
+
+    match /planAssignments/{recordId} {
+      allow read: if canReadRecord();
+      allow create: if signedIn()
+        && (
+          (request.resource.data.get("recordKind", "") == "assignment-slot"
+            && validSlotCreate(request.resource.data, recordId))
+          || (request.resource.data.get("recordKind", "") != "assignment-slot"
+            && validAssignmentCreate(request.resource.data, recordId))
+        );
+      allow update: if signedIn()
+        && (
+          (resource.data.get("recordKind", "") == "assignment-slot"
+            && validSlotUpdate(request.resource.data, recordId))
+          || (resource.data.get("recordKind", "") != "assignment-slot"
+            && validAssignmentEnd(recordId))
+        );
+      allow delete: if owns(resource.data)
+        && !existsAfter(patientPath(resource.data.patientId));
+    }
+
+    match /planShares/{shareId} {
+      allow read, write: if false;
     }
 
     match /appointments/{recordId} {

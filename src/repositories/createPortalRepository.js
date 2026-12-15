@@ -45,6 +45,41 @@ export function createPortalRepository({
       return commitChanges(ownerUid, changes);
     },
 
+    async savePlanTemplate(ownerUid, template, expectedVersion) {
+      const saved = await portalData.savePlanTemplate(ownerUid, template, expectedVersion);
+      await scheduleBackgroundSync();
+      return saved;
+    },
+
+    async setPlanTemplateStatus(ownerUid, templateId, status) {
+      await portalData.setPlanTemplateStatus(ownerUid, templateId, status);
+      await scheduleBackgroundSync();
+    },
+
+    async transitionPlanAssignment(ownerUid, input) {
+      const assigned = await portalData.transitionPlanAssignment(ownerUid, input);
+      await scheduleBackgroundSync();
+      return assigned;
+    },
+
+    async endPlanAssignment(ownerUid, patientId, type, expectedCurrentId, effectiveTo) {
+      const ended = await portalData.endPlanAssignment(
+        ownerUid,
+        patientId,
+        type,
+        expectedCurrentId,
+        effectiveTo
+      );
+      await scheduleBackgroundSync();
+      return ended;
+    },
+
+    async deletePatientCascade(ownerUid, patientId, effectiveTo) {
+      const result = await portalData.deletePatientCascade(ownerUid, patientId, effectiveTo);
+      await scheduleBackgroundSync();
+      return result;
+    },
+
     savePatient(ownerUid, patient) {
       return commitChanges(ownerUid, {
         create: [{ type: "patients", id: patient.id, data: patient }]

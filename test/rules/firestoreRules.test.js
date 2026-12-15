@@ -56,3 +56,94 @@ test("unauthenticated users cannot read missing records", async () => {
   const database = testEnvironment.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(database, "patients", "missing-record")));
 });
+
+test("owner can end the current assignment and clear its control slot atomically", async () => {
+  const ownerUid = "assignment-owner";
+  const patientId = "assignment-patient";
+  const assignmentId = "assignment-current";
+  const slotId = `__assignment_slot__${patientId}__nutrition`;
+  await testEnvironment.withSecurityRulesDisabled(async context => {
+    const database = context.firestore();
+    await setDoc(doc(database, "patients", patientId), { ownerUid });
+    await setDoc(doc(database, "planAssignments", assignmentId), {
+      id: assignmentId,
+      ownerUid,
+      patientId,
+      type: "nutrition",
+      templateVersion: 1,
+      planSnapshot: { type: "nutrition", name: "Plan", meals: [] },
+      status: "current",
+      assignedAt: new Date(),
+      effectiveFrom: "2026-01-01",
+      version: 1
+    });
+    await setDoc(doc(database, "planAssignments", slotId), {
+      recordKind: "assignment-slot",
+      ownerUid,
+      patientId,
+      type: "nutrition",
+      currentAssignmentId: assignmentId
+    });
+  });
+
+  const database = testEnvironment.authenticatedContext(ownerUid).firestore();
+  await assertSucceeds(runTransaction(database, async transaction => {
+    const assignmentRef = doc(database, "planAssignments", assignmentId);
+    const slotRef = doc(database, "planAssignments", slotId);
+    const [assignment, slot] = await Promise.all([
+      transaction.get(assignmentRef),
+      transaction.get(slotRef)
+    ]);
+    assert.equal(assignment.data().status, "current");
+    assert.equal(slot.data().currentAssignmentId, assignmentId);
+    transaction.update(assignmentRef, {
+      status: "ended",
+      effectiveTo: "2026-01-02",
+      version: 2
+    });
+    transaction.update(slotRef, { currentAssignmentId: null });
+  }));
+});
+
+test("owner can atomically delete a patient, its assignment, and its control slot", async () => {
+  const ownerUid = "cascade-owner";
+  const patientId = "cascade-patient";
+  const assignmentId = "cascade-assignment";
+  const slotId = `__assignment_slot__${patientId}__training`;
+  await testEnvironment.withSecurityRulesDisabled(async context => {
+    const database = context.firestore();
+    await setDoc(doc(database, "patients", patientId), { ownerUid });
+    await setDoc(doc(database, "planAssignments", assignmentId), {
+      ownerUid, patientId, type: "training", status: "ended"
+    });
+    await setDoc(doc(database, "planAssignments", slotId), {
+      recordKind: "assignment-slot",
+      ownerUid,
+      patientId,
+      type: "training",
+      currentAssignmentId: null
+    });
+  });
+
+  const database = testEnvironment.authenticatedContext(ownerUid).firestore();
+  await assertSucceeds(runTransaction(database, async transaction => {
+    const patientRef = doc(database, "patients", patientId);
+    const assignmentRef = doc(database, "planAssignments", assignmentId);
+    const slotRef = doc(database, "planAssignments", slotId);
+    await Promise.all([
+      transaction.get(patientRef),
+      transaction.get(assignmentRef),
+      transaction.get(slotRef)
+    ]);
+    transaction.delete(assignmentRef);
+    transaction.delete(slotRef);
+    transaction.delete(patientRef);
+  }));
+});
+
+test("client cannot read or create patient share documents", async () => {
+  const database = testEnvironment.authenticatedContext("share-owner").firestore();
+  const share = doc(database, "planShares", "private-share");
+  await assertFails(getDoc(share));
+  await assertFails(setDoc(share, { ownerUid: "share-owner" }));
+});

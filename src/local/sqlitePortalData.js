@@ -7,13 +7,14 @@ import { NativePhotoCrypto } from "../photos/nativePhotoCrypto.js";
 import { initializeEncryptedSqliteDatabase } from "./initializeEncryptedSqliteDatabase.js";
 
 const DATABASE_NAME = "espacio_nutricionista";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 3;
 const DATABASE_MIGRATION_LOCK = "sqlite-encryption-migration.lock";
 
 const COLLECTION_TABLES = Object.freeze({
   patients: "patients",
   followups: "consultations",
-  plans: "plans",
+  planTemplates: "planTemplates",
+  planAssignments: "planAssignments",
   recipes: "recipes",
   exercises: "exercises"
 });
@@ -21,7 +22,8 @@ const COLLECTION_TABLES = Object.freeze({
 const TABLES = Object.freeze([
   "patients",
   "consultations",
-  "plans",
+  "planTemplates",
+  "planAssignments",
   "recipes",
   "exercises",
   "photos",
@@ -44,13 +46,21 @@ const SCHEMA = `
     version INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX IF NOT EXISTS consultations_owner ON consultations(ownerUid);
-  CREATE TABLE IF NOT EXISTS plans (
+  DROP TABLE IF EXISTS plans;
+  CREATE TABLE IF NOT EXISTS planTemplates (
     id TEXT PRIMARY KEY NOT NULL,
     ownerUid TEXT NOT NULL,
     recordJson TEXT NOT NULL,
     version INTEGER NOT NULL DEFAULT 0
   );
-  CREATE INDEX IF NOT EXISTS plans_owner ON plans(ownerUid);
+  CREATE INDEX IF NOT EXISTS planTemplates_owner ON planTemplates(ownerUid);
+  CREATE TABLE IF NOT EXISTS planAssignments (
+    id TEXT PRIMARY KEY NOT NULL,
+    ownerUid TEXT NOT NULL,
+    recordJson TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS planAssignments_owner ON planAssignments(ownerUid);
   CREATE TABLE IF NOT EXISTS recipes (
     id TEXT PRIMARY KEY NOT NULL,
     ownerUid TEXT NOT NULL,
@@ -172,6 +182,10 @@ function runWithinTransaction(db, statement, values) {
   return db.run(statement, values, false);
 }
 
+function assignmentSlotId(patientId, type) {
+  return `__assignment_slot__${encodeURIComponent(patientId)}__${type}`;
+}
+
 export function createSqlitePortalData({
   sqliteConnection = new SQLiteConnection(CapacitorSQLite),
   databaseName = DATABASE_NAME,
@@ -187,6 +201,16 @@ export function createSqlitePortalData({
   function connection() {
     if (!connectionPromise) {
       connectionPromise = (async () => {
+        if (typeof sqliteConnection.isDatabase === "function") {
+          const databaseNames = isNativePlatform()
+            ? [databaseName, encryptedDatabaseName]
+            : [databaseName];
+          for (const name of databaseNames) {
+            if ((await sqliteConnection.isDatabase(name)).result === true) {
+              await CapacitorSQLite.deleteDatabase({ database: name });
+            }
+          }
+        }
         let database;
         if (isNativePlatform()) {
           activeDatabaseName = encryptedDatabaseName;
@@ -252,11 +276,12 @@ export function createSqlitePortalData({
   async function loadPortalData(ownerUid) {
     if (!ownerUid) throw new Error("Se requiere una cuenta autenticada para cargar los datos.");
     const db = await connection();
-    const [patients, consultations, plans, recipes, exercises, photos, syncMeta] =
+    const [patients, consultations, planTemplates, planAssignments, recipes, exercises, photos, syncMeta] =
       await Promise.all([
         db.query("SELECT recordJson FROM patients WHERE ownerUid=?", [ownerUid]),
         db.query("SELECT recordJson FROM consultations WHERE ownerUid=?", [ownerUid]),
-        db.query("SELECT recordJson FROM plans WHERE ownerUid=?", [ownerUid]),
+        db.query("SELECT recordJson FROM planTemplates WHERE ownerUid=?", [ownerUid]),
+        db.query("SELECT recordJson FROM planAssignments WHERE ownerUid=?", [ownerUid]),
         db.query("SELECT recordJson FROM recipes WHERE ownerUid=?", [ownerUid]),
         db.query("SELECT recordJson FROM exercises WHERE ownerUid=?", [ownerUid]),
         db.query("SELECT recordJson FROM photos WHERE ownerUid=?", [ownerUid]),
@@ -265,8 +290,11 @@ export function createSqlitePortalData({
 
     return {
       patients: parseRecords(patients.values),
-      followups: parseRecords(consultations.values),
-      plans: parseRecords(plans.values),
+      followups: parseRecords(consultations.values)
+        .map(record => ({ ...record, measurements: record.measurements || {} })),
+      planTemplates: parseRecords(planTemplates.values),
+      planAssignments: parseRecords(planAssignments.values)
+        .filter(record => record.recordKind !== "assignment-slot"),
       recipes: parseRecords(recipes.values),
       exercises: parseRecords(exercises.values),
       photos: parseRecords(photos.values),
@@ -286,7 +314,10 @@ export function createSqlitePortalData({
       const collectionRecords = {
         patients: workspace.patients || [],
         consultations: workspace.followups || [],
-        plans: workspace.plans || [],
+        planTemplates: workspace.planTemplates || [],
+        planAssignments: (workspace.planAssignments || []).filter(record =>
+          record.recordKind !== "assignment-slot"
+        ),
         recipes: workspace.recipes || [],
         exercises: workspace.exercises || [],
         photos: workspace.photos || []
@@ -299,6 +330,24 @@ export function createSqlitePortalData({
             [record.id, ownerUid, JSON.stringify({ ...record, ownerUid }), Number(record.version || 0)]
           );
         }
+      }
+      for (const record of (workspace.planAssignments || []).filter(record =>
+        !record.deletedAt && record.status === "current" && record.recordKind !== "assignment-slot"
+      )) {
+        const slot = {
+          id: assignmentSlotId(record.patientId, record.type),
+          ownerUid,
+          recordKind: "assignment-slot",
+          patientId: record.patientId,
+          type: record.type,
+          currentAssignmentId: record.id,
+          version: 0,
+          updatedAt: Date.now()
+        };
+        await runWithinTransaction(db,
+          "INSERT OR REPLACE INTO planAssignments (id, ownerUid, recordJson, version) VALUES (?, ?, ?, 0)",
+          [slot.id, ownerUid, JSON.stringify(slot)]
+        );
       }
       await runWithinTransaction(db,
         "INSERT OR REPLACE INTO sync_meta (ownerUid, initialized, demoSeeded, updatedAt) VALUES (?, 1, ?, ?)",
@@ -313,6 +362,12 @@ export function createSqlitePortalData({
 
   async function commitPortalChanges(ownerUid, { create = [], update = [], remove = [] }) {
     if (!ownerUid) throw new Error("Se requiere una cuenta autenticada para guardar los cambios.");
+    if ([...create, ...update].some(change => change.type === "planAssignments")) {
+      throw new Error("Las asignaciones deben guardarse mediante transitionPlanAssignment.");
+    }
+    if (remove.some(change => change.type === "planTemplates")) {
+      throw new Error("Las plantillas no se borran; archívalas en su lugar.");
+    }
     if (create.length + update.length + remove.length === 0) return;
 
     const db = await connection();
@@ -423,6 +478,476 @@ export function createSqlitePortalData({
         [ownerUid, deviceId, ownerUid, Date.now()]
       );
       await db.commitTransaction();
+    } catch (error) {
+      await db.rollbackTransaction();
+      throw error;
+    }
+  }
+
+  async function savePlanTemplate(ownerUid, template, expectedVersion) {
+    if (!ownerUid || !template?.id || !["nutrition", "training"].includes(template.type)
+      || !template.snapshot || template.snapshot.type !== template.type) {
+      throw new Error("Los datos de la plantilla no son válidos.");
+    }
+    if (expectedVersion !== undefined && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+      throw new Error("La versión esperada de la plantilla no es válida.");
+    }
+
+    const db = await connection();
+    const deviceId = await getDeviceId(ownerUid);
+    await db.beginTransaction();
+    try {
+      const result = await db.query(
+        "SELECT recordJson, version FROM planTemplates WHERE id=? AND ownerUid=?",
+        [template.id, ownerUid]
+      );
+      const existing = result.values?.[0] ? JSON.parse(result.values[0].recordJson) : null;
+      const timestamp = Date.now();
+      let record;
+      let payload;
+      let baseVersion;
+
+      if (expectedVersion === undefined) {
+        const collision = await db.query("SELECT id FROM planTemplates WHERE id=?", [template.id]);
+        if (collision.values?.length) throw new Error("Ya existe una plantilla con este ID.");
+        record = {
+          id: template.id,
+          ownerUid,
+          type: template.type,
+          version: 1,
+          status: "active",
+          snapshot: template.snapshot,
+          createdAt: timestamp,
+          updatedAt: timestamp
+        };
+        payload = { ...record };
+        delete payload.id;
+        baseVersion = 0;
+      } else {
+        if (!existing) throw new Error("No se encontró una plantilla de esta cuenta.");
+        if (existing.version !== expectedVersion) {
+          const error = new Error("La plantilla cambió desde que se abrió para editar.");
+          error.code = "plan-template/version-conflict";
+          throw error;
+        }
+        if (existing.type !== template.type) {
+          throw new Error("No se puede cambiar el tipo de una plantilla existente.");
+        }
+        record = {
+          ...existing,
+          snapshot: template.snapshot,
+          version: expectedVersion + 1,
+          updatedAt: timestamp
+        };
+        payload = {
+          snapshot: record.snapshot,
+          version: record.version,
+          updatedAt: timestamp
+        };
+        baseVersion = expectedVersion;
+      }
+
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO planTemplates (id, ownerUid, recordJson, version) VALUES (?, ?, ?, ?)",
+        [template.id, ownerUid, JSON.stringify(record), record.version]
+      );
+      const operation = createOperation({
+        deviceId,
+        entityType: "planTemplates",
+        entityId: template.id,
+        action: "template-save",
+        payload,
+        baseVersion,
+        baseValue: existing,
+        timestamp
+      });
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO outbox (id, ownerUid, operationJson, status, retryCount, createdAt) VALUES (?, ?, ?, 'pending', 0, ?)",
+        [operation.id, ownerUid, JSON.stringify(operation), timestamp]
+      );
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO sync_meta (ownerUid, deviceId, initialized, demoSeeded, updatedAt) VALUES (?, ?, 1, COALESCE((SELECT demoSeeded FROM sync_meta WHERE ownerUid=?), 0), ?)",
+        [ownerUid, deviceId, ownerUid, timestamp]
+      );
+      await db.commitTransaction();
+      return record;
+    } catch (error) {
+      await db.rollbackTransaction();
+      throw error;
+    }
+  }
+
+  async function setPlanTemplateStatus(ownerUid, templateId, status) {
+    if (!ownerUid || !templateId || !["active", "archived"].includes(status)) {
+      throw new Error("Los datos para cambiar el estado de la plantilla no son válidos.");
+    }
+    const db = await connection();
+    const deviceId = await getDeviceId(ownerUid);
+    await db.beginTransaction();
+    try {
+      const result = await db.query(
+        "SELECT recordJson, version FROM planTemplates WHERE id=? AND ownerUid=?",
+        [templateId, ownerUid]
+      );
+      const existing = result.values?.[0] ? JSON.parse(result.values[0].recordJson) : null;
+      if (!existing) throw new Error("No se encontró una plantilla de esta cuenta.");
+      if (existing.status === status) {
+        await db.commitTransaction();
+        return;
+      }
+      const timestamp = Date.now();
+      const record = {
+        ...existing,
+        status,
+        archivedAt: status === "archived" ? timestamp : null,
+        updatedAt: timestamp
+      };
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO planTemplates (id, ownerUid, recordJson, version) VALUES (?, ?, ?, ?)",
+        [templateId, ownerUid, JSON.stringify(record), record.version]
+      );
+      const operation = createOperation({
+        deviceId,
+        entityType: "planTemplates",
+        entityId: templateId,
+        action: "template-status",
+        payload: {
+          status,
+          archivedAt: record.archivedAt,
+          updatedAt: timestamp
+        },
+        baseVersion: existing.version,
+        baseValue: existing,
+        timestamp
+      });
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO outbox (id, ownerUid, operationJson, status, retryCount, createdAt) VALUES (?, ?, ?, 'pending', 0, ?)",
+        [operation.id, ownerUid, JSON.stringify(operation), timestamp]
+      );
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO sync_meta (ownerUid, deviceId, initialized, demoSeeded, updatedAt) VALUES (?, ?, 1, COALESCE((SELECT demoSeeded FROM sync_meta WHERE ownerUid=?), 0), ?)",
+        [ownerUid, deviceId, ownerUid, timestamp]
+      );
+      await db.commitTransaction();
+    } catch (error) {
+      await db.rollbackTransaction();
+      throw error;
+    }
+  }
+
+  async function transitionPlanAssignment(ownerUid, input) {
+    if (!ownerUid) throw new Error("Se requiere una cuenta autenticada para guardar la asignación.");
+    if (!input || typeof input.patientId !== "string" || !input.patientId
+      || (input.type !== "nutrition" && input.type !== "training")
+      || !/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom)) {
+      throw new Error("Los datos del paciente, tipo o fecha de vigencia no son válidos.");
+    }
+    const next = input.next;
+    if (!next || typeof next.id !== "string" || !next.id
+      || next.patientId !== input.patientId || next.type !== input.type
+      || next.status !== "current" || next.effectiveFrom !== input.effectiveFrom
+      || next.effectiveTo != null || !next.planSnapshot || next.planSnapshot.type !== input.type) {
+      throw new Error("La nueva asignación no coincide con los datos de la transición.");
+    }
+    const isPersonalized = typeof next.sourceTemplateId === "string" && Boolean(next.sourceTemplateId);
+    const isDirect = typeof next.templateId === "string" && Boolean(next.templateId);
+    if (isPersonalized === isDirect) {
+      throw new Error("La asignación debe ser directa o personalizada, pero no ambas.");
+    }
+
+    const db = await connection();
+    const deviceId = await getDeviceId(ownerUid);
+    await db.beginTransaction();
+    try {
+      const slotId = assignmentSlotId(input.patientId, input.type);
+      const [patientResult, slotResult] = await Promise.all([
+        db.query("SELECT recordJson FROM patients WHERE id=? AND ownerUid=?", [input.patientId, ownerUid]),
+        db.query("SELECT recordJson, version FROM planAssignments WHERE id=? AND ownerUid=?", [slotId, ownerUid])
+      ]);
+      const patient = patientResult.values?.[0]
+        ? JSON.parse(patientResult.values[0].recordJson)
+        : null;
+      const slot = slotResult.values?.[0] ? JSON.parse(slotResult.values[0].recordJson) : null;
+      if (!patient || patient.deletedAt) throw new Error("No se encontró un paciente de esta cuenta.");
+      if (slot && (slot.recordKind !== "assignment-slot" || slot.patientId !== input.patientId
+        || slot.type !== input.type)) {
+        throw new Error("El registro de asignación vigente no es válido.");
+      }
+      const currentId = slot?.currentAssignmentId || null;
+      if (Object.prototype.hasOwnProperty.call(input, "expectedCurrentId")
+        && input.expectedCurrentId !== undefined && input.expectedCurrentId !== currentId) {
+        const error = new Error("La asignación vigente cambió; vuelve a cargar el paciente.");
+        error.code = "plan-assignment/current-conflict";
+        throw error;
+      }
+      const currentResult = currentId
+        ? await db.query("SELECT recordJson, version FROM planAssignments WHERE id=? AND ownerUid=?", [currentId, ownerUid])
+        : null;
+      const current = currentResult?.values?.[0]
+        ? JSON.parse(currentResult.values[0].recordJson)
+        : null;
+      const sourceTemplateId = isPersonalized ? next.sourceTemplateId : next.templateId;
+      const templateResult = await db.query(
+        "SELECT recordJson, version FROM planTemplates WHERE id=? AND ownerUid=?",
+        [sourceTemplateId, ownerUid]
+      );
+      const template = templateResult.values?.[0]
+        ? JSON.parse(templateResult.values[0].recordJson)
+        : null;
+      if (!template || template.type !== input.type
+        || (isDirect && (template.status !== "active" || template.version !== next.templateVersion))) {
+        throw new Error("No se encontró una plantilla válida de este tipo en esta cuenta.");
+      }
+      if (currentId && (!current || current.patientId !== input.patientId
+        || current.type !== input.type || current.status !== "current")) {
+        throw new Error("La asignación vigente no coincide con el paciente y tipo.");
+      }
+      if (currentId && input.effectiveFrom < current.effectiveFrom) {
+        throw new Error("La nueva asignación no puede comenzar antes de la vigente.");
+      }
+      const duplicate = await db.query(
+        "SELECT id FROM planAssignments WHERE id=? AND ownerUid=?",
+        [next.id, ownerUid]
+      );
+      if (next.id === currentId || duplicate.values?.length) {
+        throw new Error("El ID de la nueva asignación ya está en uso.");
+      }
+
+      const timestamp = Date.now();
+      const assigned = {
+        ...next,
+        ownerUid,
+        planSnapshot: isDirect ? template.snapshot : next.planSnapshot,
+        version: 1,
+        updatedAt: timestamp
+      };
+      if (current) {
+        const ended = {
+          ...current,
+          status: "ended",
+          effectiveTo: input.effectiveFrom,
+          version: Number(currentResult.values[0].version || 0) + 1,
+          updatedAt: timestamp
+        };
+        await runWithinTransaction(db,
+          "INSERT OR REPLACE INTO planAssignments (id, ownerUid, recordJson, version) VALUES (?, ?, ?, ?)",
+          [current.id, ownerUid, JSON.stringify(ended), ended.version]
+        );
+      }
+      const control = {
+        id: slotId,
+        ownerUid,
+        recordKind: "assignment-slot",
+        patientId: input.patientId,
+        type: input.type,
+        currentAssignmentId: next.id,
+        version: Number(slotResult.values?.[0]?.version || 0) + 1,
+        updatedAt: timestamp
+      };
+      await runWithinTransaction(db,
+        "INSERT INTO planAssignments (id, ownerUid, recordJson, version) VALUES (?, ?, ?, 1)",
+        [assigned.id, ownerUid, JSON.stringify(assigned)]
+      );
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO planAssignments (id, ownerUid, recordJson, version) VALUES (?, ?, ?, ?)",
+        [control.id, ownerUid, JSON.stringify(control), control.version]
+      );
+      const operation = createOperation({
+        deviceId,
+        entityType: "planAssignments",
+        entityId: next.id,
+        action: "transition",
+        payload: { ...input, next: assigned },
+        baseVersion: Number(currentResult?.values?.[0]?.version || 0),
+        baseValue: current || null,
+        timestamp
+      });
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO outbox (id, ownerUid, operationJson, status, retryCount, createdAt) VALUES (?, ?, ?, 'pending', 0, ?)",
+        [operation.id, ownerUid, JSON.stringify(operation), timestamp]
+      );
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO sync_meta (ownerUid, deviceId, initialized, demoSeeded, updatedAt) VALUES (?, ?, 1, COALESCE((SELECT demoSeeded FROM sync_meta WHERE ownerUid=?), 0), ?)",
+        [ownerUid, deviceId, ownerUid, timestamp]
+      );
+      await db.commitTransaction();
+      return assigned;
+    } catch (error) {
+      await db.rollbackTransaction();
+      throw error;
+    }
+  }
+
+  async function endPlanAssignment(ownerUid, patientId, type, expectedCurrentId, effectiveTo) {
+    if (!ownerUid || !patientId || !["nutrition", "training"].includes(type)
+      || !expectedCurrentId || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveTo)) {
+      throw new Error("Los datos para terminar la asignación no son válidos.");
+    }
+    const db = await connection();
+    const deviceId = await getDeviceId(ownerUid);
+    await db.beginTransaction();
+    try {
+      const slotId = assignmentSlotId(patientId, type);
+      const [patientResult, slotResult, currentResult] = await Promise.all([
+        db.query("SELECT recordJson FROM patients WHERE id=? AND ownerUid=?", [patientId, ownerUid]),
+        db.query("SELECT recordJson, version FROM planAssignments WHERE id=? AND ownerUid=?", [slotId, ownerUid]),
+        db.query("SELECT recordJson, version FROM planAssignments WHERE id=? AND ownerUid=?", [expectedCurrentId, ownerUid])
+      ]);
+      const patient = patientResult.values?.[0]
+        ? JSON.parse(patientResult.values[0].recordJson)
+        : null;
+      const slot = slotResult.values?.[0] ? JSON.parse(slotResult.values[0].recordJson) : null;
+      const current = currentResult.values?.[0]
+        ? JSON.parse(currentResult.values[0].recordJson)
+        : null;
+      if (!patient || patient.deletedAt) throw new Error("No se encontró un paciente de esta cuenta.");
+      if (!slot || slot.recordKind !== "assignment-slot" || slot.patientId !== patientId
+        || slot.type !== type || slot.currentAssignmentId !== expectedCurrentId) {
+        const error = new Error("La asignación vigente cambió; vuelve a cargar el paciente.");
+        error.code = "plan-assignment/current-conflict";
+        throw error;
+      }
+      if (!current || current.patientId !== patientId || current.type !== type
+        || current.status !== "current") {
+        throw new Error("La asignación vigente no coincide con el paciente y tipo.");
+      }
+      if (effectiveTo < current.effectiveFrom) {
+        throw new Error("La fecha de término no puede ser anterior al inicio de la asignación.");
+      }
+
+      const timestamp = Date.now();
+      const ended = {
+        ...current,
+        status: "ended",
+        effectiveTo,
+        version: Number(currentResult.values[0].version || 0) + 1,
+        updatedAt: timestamp
+      };
+      const updatedSlot = {
+        ...slot,
+        currentAssignmentId: null,
+        version: Number(slotResult.values[0].version || 0) + 1,
+        updatedAt: timestamp
+      };
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO planAssignments (id, ownerUid, recordJson, version) VALUES (?, ?, ?, ?)",
+        [expectedCurrentId, ownerUid, JSON.stringify(ended), ended.version]
+      );
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO planAssignments (id, ownerUid, recordJson, version) VALUES (?, ?, ?, ?)",
+        [slotId, ownerUid, JSON.stringify(updatedSlot), updatedSlot.version]
+      );
+      const operation = createOperation({
+        deviceId,
+        entityType: "planAssignments",
+        entityId: expectedCurrentId,
+        action: "end",
+        payload: { patientId, type, expectedCurrentId, effectiveTo },
+        baseVersion: Number(currentResult.values[0].version || 0),
+        baseValue: current,
+        timestamp
+      });
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO outbox (id, ownerUid, operationJson, status, retryCount, createdAt) VALUES (?, ?, ?, 'pending', 0, ?)",
+        [operation.id, ownerUid, JSON.stringify(operation), timestamp]
+      );
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO sync_meta (ownerUid, deviceId, initialized, demoSeeded, updatedAt) VALUES (?, ?, 1, COALESCE((SELECT demoSeeded FROM sync_meta WHERE ownerUid=?), 0), ?)",
+        [ownerUid, deviceId, ownerUid, timestamp]
+      );
+      await db.commitTransaction();
+      return ended;
+    } catch (error) {
+      await db.rollbackTransaction();
+      throw error;
+    }
+  }
+
+  async function deletePatientCascade(ownerUid, patientId, effectiveTo) {
+    if (!ownerUid || !patientId || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveTo)) {
+      throw new Error("Los datos para eliminar al paciente no son válidos.");
+    }
+    const db = await connection();
+    const deviceId = await getDeviceId(ownerUid);
+    await db.beginTransaction();
+    try {
+      const [patientResult, assignmentResult, followupResult] = await Promise.all([
+        db.query("SELECT recordJson, version FROM patients WHERE id=? AND ownerUid=?", [patientId, ownerUid]),
+        db.query("SELECT id, recordJson, version FROM planAssignments WHERE ownerUid=?", [ownerUid]),
+        db.query("SELECT id, recordJson FROM consultations WHERE ownerUid=?", [ownerUid])
+      ]);
+      const patientRow = patientResult.values?.[0];
+      const patient = patientRow ? JSON.parse(patientRow.recordJson) : null;
+      if (!patient || patient.deletedAt) throw new Error("No se encontró un paciente de esta cuenta.");
+
+      const patientAssignments = (assignmentResult.values || [])
+        .map(row => ({ id: row.id, ...JSON.parse(row.recordJson), storageVersion: row.version }))
+        .filter(record => record.patientId === patientId);
+      const patientFollowups = (followupResult.values || [])
+        .map(row => ({ id: row.id, ...JSON.parse(row.recordJson) }))
+        .filter(record => record.patientId === patientId);
+      const endedCurrentAssignments = patientAssignments
+        .filter(record => record.recordKind !== "assignment-slot" && record.status === "current")
+        .map(record => ({
+          id: record.id,
+          effectiveTo: effectiveTo < record.effectiveFrom ? record.effectiveFrom : effectiveTo
+        }));
+      const timestamp = Date.now();
+
+      for (const { id, effectiveTo: assignmentEndDate } of endedCurrentAssignments) {
+        const current = patientAssignments.find(record => record.id === id);
+        const ended = {
+          ...current,
+          status: "ended",
+          effectiveTo: assignmentEndDate,
+          version: Number(current.storageVersion || 0) + 1,
+          updatedAt: timestamp
+        };
+        await runWithinTransaction(db,
+          "INSERT OR REPLACE INTO planAssignments (id, ownerUid, recordJson, version) VALUES (?, ?, ?, ?)",
+          [id, ownerUid, JSON.stringify(ended), ended.version]
+        );
+      }
+      for (const assignment of patientAssignments) {
+        await runWithinTransaction(db, "DELETE FROM planAssignments WHERE id=? AND ownerUid=?", [assignment.id, ownerUid]);
+      }
+      for (const followup of patientFollowups) {
+        await runWithinTransaction(db, "DELETE FROM consultations WHERE id=? AND ownerUid=?", [followup.id, ownerUid]);
+      }
+      await runWithinTransaction(db, "DELETE FROM patients WHERE id=? AND ownerUid=?", [patientId, ownerUid]);
+
+      const operation = createOperation({
+        deviceId,
+        entityType: "patients",
+        entityId: patientId,
+        action: "delete-cascade",
+        payload: {
+          patientId,
+          effectiveTo,
+          assignmentIds: patientAssignments
+            .filter(record => record.recordKind !== "assignment-slot")
+            .map(record => record.id),
+          slotTypes: ["nutrition", "training"],
+          followupIds: patientFollowups.map(record => record.id),
+          endedCurrentAssignments
+        },
+        baseVersion: Number(patientRow.version || 0),
+        baseValue: patient,
+        timestamp
+      });
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO outbox (id, ownerUid, operationJson, status, retryCount, createdAt) VALUES (?, ?, ?, 'pending', 0, ?)",
+        [operation.id, ownerUid, JSON.stringify(operation), timestamp]
+      );
+      await runWithinTransaction(db,
+        "INSERT OR REPLACE INTO sync_meta (ownerUid, deviceId, initialized, demoSeeded, updatedAt) VALUES (?, ?, 1, COALESCE((SELECT demoSeeded FROM sync_meta WHERE ownerUid=?), 0), ?)",
+        [ownerUid, deviceId, ownerUid, timestamp]
+      );
+      await db.commitTransaction();
+      return {
+        assignmentIds: patientAssignments.map(record => record.id),
+        followupIds: patientFollowups.map(record => record.id)
+      };
     } catch (error) {
       await db.rollbackTransaction();
       throw error;
@@ -701,13 +1226,27 @@ export function createSqlitePortalData({
       })),
       recipes: fixtures.recipes.map(record => ({ id: createId(), ...record })),
       exercises: fixtures.exercises.map(record => ({ id: createId(), ...record })),
-      plans: []
+      planTemplates: fixtures.planTemplates,
+      planAssignments: []
     };
     await commitPortalChanges(ownerUid, {
       create: Object.entries(records).flatMap(([type, collectionRecords]) =>
-        collectionRecords.map(({ id, ...data }) => ({ type, id, data }))
+        type === "planAssignments"
+          ? []
+          : collectionRecords.map(({ id, ...data }) => ({ type, id, data }))
       )
     });
+    const planAssignments = [];
+    for (const assignment of fixtures.planAssignments) {
+      planAssignments.push(await transitionPlanAssignment(ownerUid, {
+        patientId: assignment.patientId,
+        type: assignment.type,
+        effectiveFrom: assignment.effectiveFrom,
+        expectedCurrentId: null,
+        next: assignment
+      }));
+    }
+    records.planAssignments = planAssignments;
     const db = await connection();
     await db.run(
       "UPDATE sync_meta SET demoSeeded=1 WHERE ownerUid=?",
@@ -763,6 +1302,11 @@ export function createSqlitePortalData({
     loadPortalData,
     replaceWorkspace,
     commitPortalChanges,
+    savePlanTemplate,
+    setPlanTemplateStatus,
+    transitionPlanAssignment,
+    endPlanAssignment,
+    deletePatientCascade,
     newRecordId: createId,
     seedDemoWorkspace,
     addDemoLibraryExamples,

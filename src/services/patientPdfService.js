@@ -13,41 +13,124 @@ function formatPlanDate(value, fallback) {
     : date.toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" });
 }
 
+export function resolvePatientPlanAssignments(patientId, assignments, recipes, exercises) {
+  return assignments
+    .filter(assignment => assignment.patientId === patientId
+      && assignment.status === "current"
+      && ["nutrition", "training"].includes(assignment.type))
+    .map(assignment => {
+      const snapshot = assignment.planSnapshot || {};
+      const resolved = {
+        type: assignment.type,
+        name: snapshot.name || "Plan asignado",
+        description: snapshot.description || "",
+        recommendations: snapshot.recommendations || "",
+        effectiveFrom: assignment.effectiveFrom,
+        templateVersion: assignment.templateVersion
+      };
+      if (assignment.type === "nutrition") {
+        resolved.meals = (snapshot.meals || [])
+          .slice()
+          .sort((left, right) => Number(left.order || 0) - Number(right.order || 0))
+          .map(meal => ({
+            ...meal,
+            recipes: (meal.recipeIds || []).map(id =>
+              recipes.find(recipe => recipe.id === id) || { id, name: "elemento no disponible" }
+            )
+          }));
+      } else {
+        resolved.activities = (snapshot.activities || [])
+          .slice()
+          .sort((left, right) => Number(left.order || 0) - Number(right.order || 0))
+          .map(activity => {
+            const exercise = exercises.find(item => item.id === activity.activityId);
+            return {
+              name: exercise?.name || "elemento no disponible",
+              schedule: activity.schedule || exercise?.frequency || "",
+              exerciseNotes: exercise?.notes || "",
+              notes: activity.notes || ""
+            };
+          });
+      }
+      return resolved;
+    })
+    .sort((left, right) => left.type.localeCompare(right.type));
+}
+
+export function resolvePatientAssignmentsAtDate(patientId, date, assignments) {
+  const timestampValue = value => {
+    if (typeof value?.toMillis === "function") return value.toMillis();
+    const parsed = Number(value) || new Date(value || 0).getTime();
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  return ["nutrition", "training"].map(type => assignments
+    .filter(assignment => assignment.patientId === patientId
+      && assignment.type === type
+      && ["current", "ended"].includes(assignment.status)
+      && assignment.effectiveFrom <= date
+      && (!assignment.effectiveTo || assignment.effectiveTo >= date))
+    .sort((left, right) =>
+      right.effectiveFrom.localeCompare(left.effectiveFrom)
+      || timestampValue(right.assignedAt) - timestampValue(left.assignedAt)
+      || Number(right.status === "current") - Number(left.status === "current")
+    )[0] || null);
+}
+
 function appendPlanContent(section, plan, index) {
   const planSection = document.createElement("section");
   planSection.className = "nutrition-pdf-plan";
-  appendText(planSection, "h2", `Plan de alimentación · ${formatPlanDate(plan.date, index + 1)}`);
+  const title = plan.type === "training" ? "Plan de entrenamiento" : "Plan nutricional";
+  appendText(planSection, "h2", `${title} · ${plan.name || "Plan asignado"}`);
+  if (plan.effectiveFrom) {
+    appendText(planSection, "p", `Vigente desde ${formatPlanDate(plan.effectiveFrom, index + 1)}`)
+      .className = "nutrition-pdf-detail";
+  }
+  if (plan.description) {
+    appendText(planSection, "p", plan.description).className = "nutrition-pdf-detail";
+  }
 
-  (plan.recipes || []).forEach(recipe => {
-    const card = document.createElement("article");
-    card.className = "nutrition-pdf-card";
-    appendText(card, "h3", [recipe.category, recipe.name].filter(Boolean).join(" · "));
-    if (recipe.ingredients) {
-      appendText(card, "p", `Ingredientes: ${recipe.ingredients}`).className = "nutrition-pdf-detail";
-    }
-    if (recipe.instructions) {
-      appendText(card, "p", `Preparación: ${recipe.instructions}`).className = "nutrition-pdf-detail";
-    }
-    planSection.append(card);
-  });
-
-  if (plan.exercises?.length) {
-    appendText(planSection, "h3", "Actividad y movimiento").className = "nutrition-pdf-subtitle";
-    plan.exercises.forEach(exercise => {
+  if (plan.type === "nutrition") {
+    (plan.meals || []).forEach((meal, mealIndex) => {
       const card = document.createElement("article");
       card.className = "nutrition-pdf-card";
-      appendText(card, "h3", exercise.name);
-      if (exercise.frequency) appendText(card, "p", `Frecuencia o duración: ${exercise.frequency}`).className = "nutrition-pdf-detail";
-      if (exercise.notes) appendText(card, "p", exercise.notes).className = "nutrition-pdf-detail";
+      appendText(card, "h3", `${meal.name || `Comida ${mealIndex + 1}`}${meal.time ? ` · ${meal.time}` : ""}`);
+      if (meal.notes) appendText(card, "p", meal.notes).className = "nutrition-pdf-detail";
+      (meal.recipes || []).forEach(recipe => {
+        appendText(card, "h4", [recipe.category, recipe.name].filter(Boolean).join(" · "));
+        if (recipe.ingredients) {
+          appendText(card, "p", `Ingredientes: ${recipe.ingredients}`).className = "nutrition-pdf-detail";
+        }
+        if (recipe.instructions) {
+          appendText(card, "p", `Preparación: ${recipe.instructions}`).className = "nutrition-pdf-detail";
+        }
+      });
+      if (!meal.recipes?.length) {
+        appendText(card, "p", "Sin recetas referenciadas.").className = "nutrition-pdf-detail";
+      }
+      planSection.append(card);
+    });
+  } else {
+    appendText(planSection, "h3", "Actividad y movimiento").className = "nutrition-pdf-subtitle";
+    (plan.activities || []).forEach((activity, activityIndex) => {
+      const card = document.createElement("article");
+      card.className = "nutrition-pdf-card";
+      appendText(card, "h3", activity.name || `Actividad ${activityIndex + 1}`);
+      if (activity.schedule) {
+        appendText(card, "p", `Frecuencia o duración: ${activity.schedule}`).className = "nutrition-pdf-detail";
+      }
+      if (activity.exerciseNotes) {
+        appendText(card, "p", activity.exerciseNotes).className = "nutrition-pdf-detail";
+      }
+      if (activity.notes) appendText(card, "p", activity.notes).className = "nutrition-pdf-detail";
       planSection.append(card);
     });
   }
 
-  if (plan.notes) {
+  if (plan.recommendations) {
     const notes = document.createElement("aside");
     notes.className = "nutrition-pdf-notes";
-    appendText(notes, "strong", "Indicaciones");
-    appendText(notes, "p", plan.notes);
+    appendText(notes, "strong", "Recomendaciones");
+    appendText(notes, "p", plan.recommendations);
     planSection.append(notes);
   }
 
@@ -59,10 +142,13 @@ export async function createPatientPdf({ patientName, plans }) {
     throw new Error("Este paciente todavía no tiene planes para generar un PDF.");
   }
   const hasPlanContent = plans.some(plan =>
-    plan.recipes?.length || plan.exercises?.length || String(plan.notes || "").trim()
+    plan.meals?.length
+      || plan.activities?.length
+      || String(plan.recommendations || "").trim()
+      || String(plan.description || "").trim()
   );
   if (!hasPlanContent) {
-    throw new Error("Añade recetas, actividades o indicaciones antes de generar el PDF.");
+    throw new Error("Añade comidas, actividades o indicaciones antes de generar el PDF.");
   }
 
   const printable = document.createElement("main");
@@ -94,7 +180,7 @@ export async function createPatientPdf({ patientName, plans }) {
   stripe.className = "nutrition-pdf-stripe";
   printable.append(stripe);
   appendText(printable, "p", "Marialbe Mayor · Nutricionista-Dietista").className = "nutrition-pdf-brand";
-  appendText(printable, "h1", "Plan nutricional");
+  appendText(printable, "h1", "Planes vigentes");
   const patient = appendText(printable, "p", "");
   patient.className = "nutrition-pdf-patient";
   appendText(patient, "strong", "Paciente: ");

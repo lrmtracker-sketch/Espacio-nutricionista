@@ -30,6 +30,41 @@ export function createLocalFirstPortalData({
     return { localSaved: true, remoteSynced: false };
   }
 
+  async function savePlanTemplate(ownerUid, template, expectedVersion) {
+    if (typeof localData.savePlanTemplate !== "function") {
+      throw new Error("El adaptador local no admite guardar plantillas de planes.");
+    }
+    return localData.savePlanTemplate(ownerUid, template, expectedVersion);
+  }
+
+  async function setPlanTemplateStatus(ownerUid, templateId, status) {
+    if (typeof localData.setPlanTemplateStatus !== "function") {
+      throw new Error("El adaptador local no admite cambiar el estado de plantillas.");
+    }
+    return localData.setPlanTemplateStatus(ownerUid, templateId, status);
+  }
+
+  async function transitionPlanAssignment(ownerUid, input) {
+    if (typeof localData.transitionPlanAssignment !== "function") {
+      throw new Error("El adaptador local no admite transiciones de asignaciones.");
+    }
+    return localData.transitionPlanAssignment(ownerUid, input);
+  }
+
+  async function endPlanAssignment(ownerUid, patientId, type, expectedCurrentId, effectiveTo) {
+    if (typeof localData.endPlanAssignment !== "function") {
+      throw new Error("El adaptador local no admite terminar asignaciones.");
+    }
+    return localData.endPlanAssignment(ownerUid, patientId, type, expectedCurrentId, effectiveTo);
+  }
+
+  async function deletePatientCascade(ownerUid, patientId, effectiveTo) {
+    if (typeof localData.deletePatientCascade !== "function") {
+      throw new Error("El adaptador local no admite borrar pacientes con sus datos relacionados.");
+    }
+    return localData.deletePatientCascade(ownerUid, patientId, effectiveTo);
+  }
+
   async function ensureUserProfile(user, displayName) {
     return remoteData.ensureUserProfile(user, displayName);
   }
@@ -55,6 +90,11 @@ export function createLocalFirstPortalData({
   return Object.freeze({
     loadPortalData,
     commitPortalChanges,
+    savePlanTemplate,
+    setPlanTemplateStatus,
+    transitionPlanAssignment,
+    endPlanAssignment,
+    deletePatientCascade,
     ensureUserProfile,
     seedDemoWorkspace,
     addDemoLibraryExamples,

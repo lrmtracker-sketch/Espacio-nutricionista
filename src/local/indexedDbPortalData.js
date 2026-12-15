@@ -1,10 +1,11 @@
 const DATABASE_NAME = "espacio-nutricionista";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 3;
 
 const COLLECTION_STORES = Object.freeze({
   patients: "patients",
   followups: "consultations",
-  plans: "plans",
+  planTemplates: "planTemplates",
+  planAssignments: "planAssignments",
   recipes: "recipes",
   exercises: "exercises"
 });
@@ -12,7 +13,8 @@ const COLLECTION_STORES = Object.freeze({
 const STORE_NAMES = Object.freeze([
   "patients",
   "consultations",
-  "plans",
+  "planTemplates",
+  "planAssignments",
   "recipes",
   "exercises",
   "photos",
@@ -49,14 +51,12 @@ function openDatabase(indexedDB, databaseName) {
     const request = indexedDB.open(getDatabaseName(databaseName), DATABASE_VERSION);
     request.addEventListener("upgradeneeded", () => {
       const database = request.result;
+      Array.from(database.objectStoreNames).forEach(storeName => database.deleteObjectStore(storeName));
       STORE_NAMES.filter(storeName => storeName !== "sync_meta").forEach(storeName => {
-        if (database.objectStoreNames.contains(storeName)) return;
         const store = database.createObjectStore(storeName, { keyPath: "id" });
         store.createIndex("ownerUid", "ownerUid", { unique: false });
       });
-      if (!database.objectStoreNames.contains("sync_meta")) {
-        database.createObjectStore("sync_meta", { keyPath: "ownerUid" });
-      }
+      database.createObjectStore("sync_meta", { keyPath: "ownerUid" });
     });
     request.addEventListener("success", () => resolve(request.result));
     request.addEventListener("error", () => reject(request.error));
@@ -130,6 +130,10 @@ function createOperation({
   };
 }
 
+function assignmentSlotId(patientId, type) {
+  return `__assignment_slot__${encodeURIComponent(patientId)}__${type}`;
+}
+
 export function createIndexedDbPortalData({
   indexedDB = globalThis.indexedDB,
   databaseName = DATABASE_NAME
@@ -146,11 +150,12 @@ export function createIndexedDbPortalData({
     if (!ownerUid) throw new Error("Se requiere una cuenta autenticada para cargar los datos.");
     const db = await database();
     const transaction = db.transaction([...STORE_NAMES], "readonly");
-    const [patients, consultations, plans, recipes, exercises, photos, syncMeta] =
+    const [patients, consultations, planTemplates, planAssignments, recipes, exercises, photos, syncMeta] =
       await Promise.all([
         getAllByOwner(transaction.objectStore("patients"), ownerUid),
         getAllByOwner(transaction.objectStore("consultations"), ownerUid),
-        getAllByOwner(transaction.objectStore("plans"), ownerUid),
+        getAllByOwner(transaction.objectStore("planTemplates"), ownerUid),
+        getAllByOwner(transaction.objectStore("planAssignments"), ownerUid),
         getAllByOwner(transaction.objectStore("recipes"), ownerUid),
         getAllByOwner(transaction.objectStore("exercises"), ownerUid),
         getAllByOwner(transaction.objectStore("photos"), ownerUid),
@@ -160,8 +165,13 @@ export function createIndexedDbPortalData({
 
     return {
       patients: patients.filter(record => !record.deletedAt),
-      followups: consultations.filter(record => !record.deletedAt),
-      plans: plans.filter(record => !record.deletedAt),
+      followups: consultations
+        .filter(record => !record.deletedAt)
+        .map(record => ({ ...record, measurements: record.measurements || {} })),
+      planTemplates: planTemplates.filter(record => !record.deletedAt),
+      planAssignments: planAssignments.filter(record =>
+        !record.deletedAt && record.recordKind !== "assignment-slot"
+      ),
       recipes: recipes.filter(record => !record.deletedAt),
       exercises: exercises.filter(record => !record.deletedAt),
       photos: photos.filter(record => !record.deletedAt),
@@ -177,14 +187,17 @@ export function createIndexedDbPortalData({
     const stores = Object.fromEntries(STORE_NAMES.map(name => [name, transaction.objectStore(name)]));
 
     await Promise.all(
-      ["patients", "consultations", "plans", "recipes", "exercises", "photos"]
+      ["patients", "consultations", "planTemplates", "planAssignments", "recipes", "exercises", "photos"]
         .map(storeName => clearOwnerRecords(stores[storeName], ownerUid))
     );
 
     const collectionRecords = {
       patients: workspace.patients || [],
       consultations: workspace.followups || [],
-      plans: workspace.plans || [],
+      planTemplates: workspace.planTemplates || [],
+      planAssignments: (workspace.planAssignments || []).filter(record =>
+        record.recordKind !== "assignment-slot"
+      ),
       recipes: workspace.recipes || [],
       exercises: workspace.exercises || [],
       photos: workspace.photos || []
@@ -196,6 +209,21 @@ export function createIndexedDbPortalData({
         }
       });
     });
+    (workspace.planAssignments || [])
+      .filter(record => !record.deletedAt && record.status === "current"
+        && record.recordKind !== "assignment-slot")
+      .forEach(record => {
+        stores.planAssignments.put({
+          id: assignmentSlotId(record.patientId, record.type),
+          ownerUid,
+          recordKind: "assignment-slot",
+          patientId: record.patientId,
+          type: record.type,
+          currentAssignmentId: record.id,
+          version: 0,
+          updatedAt: Date.now()
+        });
+      });
     stores.sync_meta.put({
       ownerUid,
       initialized: true,
@@ -207,6 +235,12 @@ export function createIndexedDbPortalData({
 
   async function commitPortalChanges(ownerUid, { create = [], update = [], remove = [] }) {
     if (!ownerUid) throw new Error("Se requiere una cuenta autenticada para guardar los cambios.");
+    if ([...create, ...update].some(change => change.type === "planAssignments")) {
+      throw new Error("Las asignaciones deben guardarse mediante transitionPlanAssignment.");
+    }
+    if (remove.some(change => change.type === "planTemplates")) {
+      throw new Error("Las plantillas no se borran; archívalas en su lugar.");
+    }
     if (create.length + update.length + remove.length === 0) return;
 
     const db = await database();
@@ -290,6 +324,417 @@ export function createIndexedDbPortalData({
 
     await Promise.all(pending);
     await transactionToPromise(transaction);
+  }
+
+  async function savePlanTemplate(ownerUid, template, expectedVersion) {
+    if (!ownerUid || !template?.id || !["nutrition", "training"].includes(template.type)
+      || !template.snapshot || template.snapshot.type !== template.type) {
+      throw new Error("Los datos de la plantilla no son válidos.");
+    }
+    if (expectedVersion !== undefined && (!Number.isInteger(expectedVersion) || expectedVersion < 1)) {
+      throw new Error("La versión esperada de la plantilla no es válida.");
+    }
+
+    const db = await database();
+    const deviceId = await getDeviceId(ownerUid);
+    const transaction = db.transaction(["planTemplates", "outbox", "sync_meta"], "readwrite");
+    const templates = transaction.objectStore("planTemplates");
+    const existing = await requestToPromise(templates.get(template.id));
+    const timestamp = Date.now();
+    let record;
+    let payload;
+    let baseVersion;
+
+    if (expectedVersion === undefined) {
+      if (existing) {
+        transaction.abort();
+        throw new Error("Ya existe una plantilla con este ID.");
+      }
+      record = {
+        id: template.id,
+        ownerUid,
+        type: template.type,
+        version: 1,
+        status: "active",
+        snapshot: template.snapshot,
+        createdAt: timestamp,
+        updatedAt: timestamp
+      };
+      payload = { ...record };
+      delete payload.id;
+      baseVersion = 0;
+    } else {
+      if (!existing || existing.ownerUid !== ownerUid) {
+        transaction.abort();
+        throw new Error("No se encontró una plantilla de esta cuenta.");
+      }
+      if (existing.version !== expectedVersion) {
+        transaction.abort();
+        const error = new Error("La plantilla cambió desde que se abrió para editar.");
+        error.code = "plan-template/version-conflict";
+        throw error;
+      }
+      if (existing.type !== template.type) {
+        transaction.abort();
+        throw new Error("No se puede cambiar el tipo de una plantilla existente.");
+      }
+      record = {
+        ...existing,
+        snapshot: template.snapshot,
+        version: expectedVersion + 1,
+        updatedAt: timestamp
+      };
+      payload = {
+        snapshot: record.snapshot,
+        version: record.version,
+        updatedAt: timestamp
+      };
+      baseVersion = expectedVersion;
+    }
+
+    templates.put(record);
+    transaction.objectStore("outbox").put(createOperation({
+      ownerUid,
+      deviceId,
+      entityType: "planTemplates",
+      entityId: template.id,
+      action: "template-save",
+      payload,
+      baseVersion,
+      baseValue: existing || null,
+      timestamp
+    }));
+    transaction.objectStore("sync_meta").put({
+      ownerUid,
+      deviceId,
+      initialized: true,
+      updatedAt: timestamp
+    });
+    await transactionToPromise(transaction);
+    return record;
+  }
+
+  async function setPlanTemplateStatus(ownerUid, templateId, status) {
+    if (!ownerUid || !templateId || !["active", "archived"].includes(status)) {
+      throw new Error("Los datos para cambiar el estado de la plantilla no son válidos.");
+    }
+    const db = await database();
+    const deviceId = await getDeviceId(ownerUid);
+    const transaction = db.transaction(["planTemplates", "outbox", "sync_meta"], "readwrite");
+    const templates = transaction.objectStore("planTemplates");
+    const existing = await requestToPromise(templates.get(templateId));
+    if (!existing || existing.ownerUid !== ownerUid) {
+      transaction.abort();
+      throw new Error("No se encontró una plantilla de esta cuenta.");
+    }
+    if (existing.status === status) {
+      await transactionToPromise(transaction);
+      return;
+    }
+    const timestamp = Date.now();
+    const record = {
+      ...existing,
+      status,
+      archivedAt: status === "archived" ? timestamp : null,
+      updatedAt: timestamp
+    };
+    templates.put(record);
+    transaction.objectStore("outbox").put(createOperation({
+      ownerUid,
+      deviceId,
+      entityType: "planTemplates",
+      entityId: templateId,
+      action: "template-status",
+      payload: {
+        status,
+        archivedAt: record.archivedAt,
+        updatedAt: timestamp
+      },
+      baseVersion: existing.version,
+      baseValue: existing,
+      timestamp
+    }));
+    transaction.objectStore("sync_meta").put({
+      ownerUid,
+      deviceId,
+      initialized: true,
+      updatedAt: timestamp
+    });
+    await transactionToPromise(transaction);
+  }
+
+  async function transitionPlanAssignment(ownerUid, input) {
+    if (!ownerUid) throw new Error("Se requiere una cuenta autenticada para guardar la asignación.");
+    if (!input || typeof input.patientId !== "string" || !input.patientId
+      || (input.type !== "nutrition" && input.type !== "training")
+      || !/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom)) {
+      throw new Error("Los datos del paciente, tipo o fecha de vigencia no son válidos.");
+    }
+    const next = input.next;
+    if (!next || typeof next.id !== "string" || !next.id
+      || next.patientId !== input.patientId || next.type !== input.type
+      || next.status !== "current" || next.effectiveFrom !== input.effectiveFrom
+      || next.effectiveTo != null || !next.planSnapshot || next.planSnapshot.type !== input.type) {
+      throw new Error("La nueva asignación no coincide con los datos de la transición.");
+    }
+    const isPersonalized = typeof next.sourceTemplateId === "string" && Boolean(next.sourceTemplateId);
+    const isDirect = typeof next.templateId === "string" && Boolean(next.templateId);
+    if (isPersonalized === isDirect) {
+      throw new Error("La asignación debe ser directa o personalizada, pero no ambas.");
+    }
+
+    const db = await database();
+    const deviceId = await getDeviceId(ownerUid);
+    const transaction = db.transaction(
+      ["patients", "planTemplates", "planAssignments", "outbox", "sync_meta"],
+      "readwrite"
+    );
+    const patients = transaction.objectStore("patients");
+    const templates = transaction.objectStore("planTemplates");
+    const assignments = transaction.objectStore("planAssignments");
+    const slotId = assignmentSlotId(input.patientId, input.type);
+    const [patient, slot] = await Promise.all([
+      requestToPromise(patients.get(input.patientId)),
+      requestToPromise(assignments.get(slotId))
+    ]);
+    if (!patient || patient.ownerUid !== ownerUid || patient.deletedAt) {
+      transaction.abort();
+      throw new Error("No se encontró un paciente de esta cuenta.");
+    }
+    if (slot && (slot.recordKind !== "assignment-slot" || slot.ownerUid !== ownerUid
+      || slot.patientId !== input.patientId || slot.type !== input.type)) {
+      transaction.abort();
+      throw new Error("El registro de asignación vigente no es válido.");
+    }
+    const currentId = slot?.currentAssignmentId || null;
+    if (Object.prototype.hasOwnProperty.call(input, "expectedCurrentId")
+      && input.expectedCurrentId !== undefined && input.expectedCurrentId !== currentId) {
+      transaction.abort();
+      const error = new Error("La asignación vigente cambió; vuelve a cargar el paciente.");
+      error.code = "plan-assignment/current-conflict";
+      throw error;
+    }
+    const current = currentId ? await requestToPromise(assignments.get(currentId)) : null;
+    const sourceTemplateId = isPersonalized ? next.sourceTemplateId : next.templateId;
+    const template = await requestToPromise(templates.get(sourceTemplateId));
+    if (!template || template.ownerUid !== ownerUid || template.type !== input.type
+      || (isDirect && (template.status !== "active" || template.version !== next.templateVersion))) {
+      transaction.abort();
+      throw new Error("No se encontró una plantilla válida de este tipo en esta cuenta.");
+    }
+    if (currentId && (!current || current.ownerUid !== ownerUid
+      || current.patientId !== input.patientId || current.type !== input.type
+      || current.status !== "current")) {
+      transaction.abort();
+      throw new Error("La asignación vigente no coincide con el paciente y tipo.");
+    }
+    if (currentId && input.effectiveFrom < current.effectiveFrom) {
+      transaction.abort();
+      throw new Error("La nueva asignación no puede comenzar antes de la vigente.");
+    }
+    if (next.id === currentId || await requestToPromise(assignments.get(next.id))) {
+      transaction.abort();
+      throw new Error("El ID de la nueva asignación ya está en uso.");
+    }
+
+    const timestamp = Date.now();
+    const assigned = {
+      ...next,
+      ownerUid,
+      planSnapshot: isDirect ? template.snapshot : next.planSnapshot,
+      version: 1,
+      updatedAt: timestamp
+    };
+    if (current) {
+      assignments.put({
+        ...current,
+        status: "ended",
+        effectiveTo: input.effectiveFrom,
+        version: Number(current.version || 0) + 1,
+        updatedAt: timestamp
+      });
+    }
+    assignments.put(assigned);
+    assignments.put({
+      id: slotId,
+      ownerUid,
+      recordKind: "assignment-slot",
+      patientId: input.patientId,
+      type: input.type,
+      currentAssignmentId: next.id,
+      version: Number(slot?.version || 0) + 1,
+      updatedAt: timestamp
+    });
+    transaction.objectStore("outbox").put(createOperation({
+      ownerUid,
+      deviceId,
+      entityType: "planAssignments",
+      entityId: next.id,
+      action: "transition",
+      payload: { ...input, next: assigned },
+      baseVersion: Number(current?.version || 0),
+      baseValue: current || null,
+      timestamp
+    }));
+    transaction.objectStore("sync_meta").put({
+      ownerUid,
+      deviceId,
+      initialized: true,
+      updatedAt: timestamp
+    });
+    await transactionToPromise(transaction);
+    return assigned;
+  }
+
+  async function endPlanAssignment(ownerUid, patientId, type, expectedCurrentId, effectiveTo) {
+    if (!ownerUid || !patientId || !["nutrition", "training"].includes(type)
+      || !expectedCurrentId || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveTo)) {
+      throw new Error("Los datos para terminar la asignación no son válidos.");
+    }
+    const db = await database();
+    const deviceId = await getDeviceId(ownerUid);
+    const transaction = db.transaction(
+      ["patients", "planAssignments", "outbox", "sync_meta"],
+      "readwrite"
+    );
+    const patients = transaction.objectStore("patients");
+    const assignments = transaction.objectStore("planAssignments");
+    const slotId = assignmentSlotId(patientId, type);
+    const [patient, slot, current] = await Promise.all([
+      requestToPromise(patients.get(patientId)),
+      requestToPromise(assignments.get(slotId)),
+      requestToPromise(assignments.get(expectedCurrentId))
+    ]);
+    if (!patient || patient.ownerUid !== ownerUid || patient.deletedAt) {
+      transaction.abort();
+      throw new Error("No se encontró un paciente de esta cuenta.");
+    }
+    if (!slot || slot.ownerUid !== ownerUid || slot.recordKind !== "assignment-slot"
+      || slot.patientId !== patientId || slot.type !== type
+      || slot.currentAssignmentId !== expectedCurrentId) {
+      transaction.abort();
+      const error = new Error("La asignación vigente cambió; vuelve a cargar el paciente.");
+      error.code = "plan-assignment/current-conflict";
+      throw error;
+    }
+    if (!current || current.ownerUid !== ownerUid || current.patientId !== patientId
+      || current.type !== type || current.status !== "current") {
+      transaction.abort();
+      throw new Error("La asignación vigente no coincide con el paciente y tipo.");
+    }
+    if (effectiveTo < current.effectiveFrom) {
+      transaction.abort();
+      throw new Error("La fecha de término no puede ser anterior al inicio de la asignación.");
+    }
+
+    const timestamp = Date.now();
+    const ended = {
+      ...current,
+      status: "ended",
+      effectiveTo,
+      version: Number(current.version || 0) + 1,
+      updatedAt: timestamp
+    };
+    assignments.put(ended);
+    assignments.put({
+      ...slot,
+      currentAssignmentId: null,
+      version: Number(slot.version || 0) + 1,
+      updatedAt: timestamp
+    });
+    transaction.objectStore("outbox").put(createOperation({
+      ownerUid,
+      deviceId,
+      entityType: "planAssignments",
+      entityId: expectedCurrentId,
+      action: "end",
+      payload: { patientId, type, expectedCurrentId, effectiveTo },
+      baseVersion: Number(current.version || 0),
+      baseValue: current,
+      timestamp
+    }));
+    transaction.objectStore("sync_meta").put({
+      ownerUid,
+      deviceId,
+      initialized: true,
+      updatedAt: timestamp
+    });
+    await transactionToPromise(transaction);
+    return ended;
+  }
+
+  async function deletePatientCascade(ownerUid, patientId, effectiveTo) {
+    if (!ownerUid || !patientId || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveTo)) {
+      throw new Error("Los datos para eliminar al paciente no son válidos.");
+    }
+    const db = await database();
+    const deviceId = await getDeviceId(ownerUid);
+    const transaction = db.transaction(
+      ["patients", "consultations", "planAssignments", "outbox", "sync_meta"],
+      "readwrite"
+    );
+    const patients = transaction.objectStore("patients");
+    const consultations = transaction.objectStore("consultations");
+    const assignments = transaction.objectStore("planAssignments");
+    const [patient, allConsultations, allAssignments] = await Promise.all([
+      requestToPromise(patients.get(patientId)),
+      getAllByOwner(consultations, ownerUid),
+      getAllByOwner(assignments, ownerUid)
+    ]);
+    if (!patient || patient.ownerUid !== ownerUid || patient.deletedAt) {
+      transaction.abort();
+      throw new Error("No se encontró un paciente de esta cuenta.");
+    }
+    const patientAssignments = allAssignments.filter(record => record.patientId === patientId);
+    const patientFollowups = allConsultations.filter(record => record.patientId === patientId);
+    const endedCurrentAssignments = patientAssignments
+      .filter(record => record.recordKind !== "assignment-slot" && record.status === "current")
+      .map(record => ({
+        id: record.id,
+        effectiveTo: effectiveTo < record.effectiveFrom ? record.effectiveFrom : effectiveTo
+      }));
+    for (const { id, effectiveTo: assignmentEndDate } of endedCurrentAssignments) {
+      const current = patientAssignments.find(record => record.id === id);
+      assignments.put({
+        ...current,
+        status: "ended",
+        effectiveTo: assignmentEndDate,
+        version: Number(current.version || 0) + 1,
+        updatedAt: Date.now()
+      });
+    }
+    patientAssignments.forEach(record => assignments.delete(record.id));
+    patientFollowups.forEach(record => consultations.delete(record.id));
+    patients.delete(patientId);
+    const timestamp = Date.now();
+    transaction.objectStore("outbox").put(createOperation({
+      ownerUid,
+      deviceId,
+      entityType: "patients",
+      entityId: patientId,
+      action: "delete-cascade",
+      payload: {
+        patientId,
+        effectiveTo,
+        assignmentIds: patientAssignments
+          .filter(record => record.recordKind !== "assignment-slot")
+          .map(record => record.id),
+        slotTypes: ["nutrition", "training"],
+        followupIds: patientFollowups.map(record => record.id),
+        endedCurrentAssignments
+      },
+      baseVersion: Number(patient.version || 0),
+      baseValue: patient,
+      timestamp
+    }));
+    transaction.objectStore("sync_meta").put({
+      ownerUid,
+      deviceId,
+      initialized: true,
+      updatedAt: timestamp
+    });
+    await transactionToPromise(transaction);
+    return { assignmentIds: patientAssignments.map(record => record.id), followupIds: patientFollowups.map(record => record.id) };
   }
 
   async function getDeviceId(ownerUid) {
@@ -548,14 +993,28 @@ export function createIndexedDbPortalData({
       })),
       recipes: fixtures.recipes.map(record => ({ id: createId(), ...record })),
       exercises: fixtures.exercises.map(record => ({ id: createId(), ...record })),
-      plans: []
+      planTemplates: fixtures.planTemplates,
+      planAssignments: []
     };
 
     await commitPortalChanges(ownerUid, {
       create: Object.entries(records).flatMap(([type, collectionRecords]) =>
-        collectionRecords.map(({ id, ...data }) => ({ type, id, data }))
+        type === "planAssignments"
+          ? []
+          : collectionRecords.map(({ id, ...data }) => ({ type, id, data }))
       )
     });
+    const planAssignments = [];
+    for (const assignment of fixtures.planAssignments) {
+      planAssignments.push(await transitionPlanAssignment(ownerUid, {
+        patientId: assignment.patientId,
+        type: assignment.type,
+        effectiveFrom: assignment.effectiveFrom,
+        expectedCurrentId: null,
+        next: assignment
+      }));
+    }
+    records.planAssignments = planAssignments;
     const db = await database();
     const transaction = db.transaction("sync_meta", "readwrite");
     transaction.objectStore("sync_meta").put({
@@ -598,6 +1057,11 @@ export function createIndexedDbPortalData({
     loadPortalData,
     replaceWorkspace,
     commitPortalChanges,
+    savePlanTemplate,
+    setPlanTemplateStatus,
+    transitionPlanAssignment,
+    endPlanAssignment,
+    deletePatientCascade,
     newRecordId: createId,
     seedDemoWorkspace,
     addDemoLibraryExamples,
