@@ -1,7 +1,9 @@
 # Espacio Nutricionista
 
-The public website is available at `/`; the professional portal is `/portal.html`.
-Vite builds both static pages into `dist/` for Cloudflare Pages.
+The professional portal opens at `/` and supports direct routes such as
+`/pacientes`, `/pacientes/:id`, `/planes`, `/recetas`, `/ejercicios`, and
+`/conflictos`. The public website is available at `/landing.html`. Vite builds
+the static pages into `dist/` for Cloudflare Pages.
 
 ## Local setup
 

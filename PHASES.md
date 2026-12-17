@@ -122,7 +122,7 @@ Puede avanzar con 4 por límites separados; integración final conjunta en porta
 
 
 
-Archivos: nueva vista share.html o equivalente, rewrite del hosting, endpoint de servidor, PlanShare server-side y UI para emitir/revocar. Actualizar vite.config.js y hosting; netlify.toml solo si se despliega allí.
+Archivos: nueva vista share.html o equivalente, rewrite de Cloudflare Pages, endpoint de servidor, PlanShare server-side y UI para emitir/revocar. Actualizar vite.config.js y la configuración de Cloudflare Pages.
 
 
 
@@ -131,6 +131,16 @@ Prueba de salida: vista solo lectura: vigentes e históricos por tipo y gráfico
 
 
 Puede desarrollarse con 4 una vez cerrada la interfaz de asignación de fase 3.
+
+\## Fase 7 — Rutas del portal
+
+Archivos: `portal.html`, `src/router/portalRouter.js`, `public/_redirects`.
+
+El portal profesional usa rutas History API para resumen, pacientes, ficha,
+planes, recetas, ejercicios y conflictos. Las rutas válidas se sirven desde
+`portal.html`; el fallback automático de Pages a `index.html` carga el portal
+conservando la URL para que el SPA resuelva rutas desconocidas. No se genera
+`404.html` en la raíz ni se añade un rewrite global en `_redirects`.
 
 
 

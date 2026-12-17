@@ -52,7 +52,7 @@
     .nav-label { padding: 22px 10px 8px; text-transform: uppercase; letter-spacing: .14em; font-size: 10px; font-weight: 700; opacity: .8; }
     .mobile-nav-toggle { display: none; }
     .nav-list { display: grid; gap: 5px; }
-    .nav-button { border: 0; border-radius: 10px; min-height: 43px; padding: 10px 12px; color: #fff; text-align: left; background: transparent; cursor: pointer; font-weight: 600; }
+    .nav-button { display: block; border: 0; border-radius: 10px; min-height: 43px; padding: 10px 12px; color: #fff; text-align: left; text-decoration: none; background: transparent; cursor: pointer; font-weight: 600; }
     .nav-button:hover, .nav-button.active { background: #ffffff2b; }
     .sidebar-foot { margin-top: auto; padding: 16px 10px 0; border-top: 1px solid #ffffff50; }
     .sidebar-foot p { margin: 0 0 10px; font-size: 11px; opacity: .9; }
@@ -64,6 +64,8 @@
     .topbar strong { font-size: 13px; }
     .content { width: min(1160px, 100%); margin: 0 auto; padding: 32px clamp(18px, 4vw, 42px) 60px; }
     .page-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
+    .breadcrumbs { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+    .breadcrumbs a { color: var(--orange-deep); font-weight: 700; }
     .eyebrow { color: var(--orange-deep); font-weight: 700; font-size: 10px; letter-spacing: .17em; text-transform: uppercase; }
     h2 { margin: 4px 0 4px; font: 500 clamp(30px, 4vw, 42px)/1.08 var(--display); }
     h3 { margin: 0 0 12px; font: 500 23px/1.15 var(--display); }
@@ -141,7 +143,7 @@
     .patient-row { cursor: pointer; transition: background-color .15s ease; }
     .patient-row:hover, .patient-row:focus-within { background: var(--cream); }
     .patient-row .text-button { display: block; width: 100%; }
-    .text-button { padding: 0; border: 0; color: var(--orange-deep); background: none; font-weight: 700; cursor: pointer; text-align: left; }
+    .text-button { padding: 0; border: 0; color: var(--orange-deep); background: none; font-weight: 700; cursor: pointer; text-align: left; text-decoration: none; }
     .pill { display: inline-flex; border-radius: 999px; padding: 4px 9px; background: var(--peach); color: var(--orange-deep); font-size: 10px; font-weight: 700; white-space: nowrap; }
     .pill.done { color: var(--green); background: var(--green-soft); }
     .pill.pending { color: #8a5a00; background: #fff2cc; }
@@ -279,12 +281,12 @@
         <div class="nav-label">Consultorio</div>
         <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-expanded="false" aria-controls="primaryNav">☰ <span>Menú</span></button>
         <nav class="nav-list" id="primaryNav" aria-label="Navegación principal">
-          <button class="nav-button active" data-view="inicio">Resumen</button>
-          <button class="nav-button" data-view="pacientes">Pacientes</button>
-          <button class="nav-button" data-view="planes">Planes</button>
-          <button class="nav-button" data-view="recetas">Recetas</button>
-          <button class="nav-button" data-view="ejercicios">Ejercicios</button>
-          <button class="nav-button" data-view="conflictos">Conflictos</button>
+          <a class="nav-button active" data-route-link href="/">Resumen</a>
+          <a class="nav-button" data-route-link href="/pacientes">Pacientes</a>
+          <a class="nav-button" data-route-link href="/planes">Planes</a>
+          <a class="nav-button" data-route-link href="/recetas">Recetas</a>
+          <a class="nav-button" data-route-link href="/ejercicios">Ejercicios</a>
+          <a class="nav-button" data-route-link href="/conflictos">Conflictos</a>
         </nav>
         <div class="sidebar-foot">
           <p class="muted">No borres los datos de la app desde Ajustes de Android.</p>
@@ -326,6 +328,7 @@
     import { auth, firebaseConfigured } from "/src/firebase/config.js";
     import { getAuthErrorMessage, signIn, signOutUser } from "/src/firebase/authService.js";
     import { portalRepository } from "/src/repositories/portalRepository.js";
+    import { portalPathForView, resolvePortalRoute } from "/src/router/portalRouter.js";
     import { createPatientPdf, downloadPatientPdf, resolvePatientAssignmentsAtDate, resolvePatientPlanAssignments } from "/src/services/patientPdfService.js";
     import { n8nFormConfigured, submitPlanToN8n } from "/src/services/n8nFormService.js";
     import { unlockApp } from "/src/security/nativeSecurity.js";
@@ -368,6 +371,8 @@
     let currentUser = null;
     let authStateVersion = 0;
     let activeView = "inicio";
+    let routeNotFound = false;
+    let routeRevision = 0;
     let selectedPatientId = "";
     let activePlanEditor = null;
     let activeAssignmentEditor = null;
@@ -401,8 +406,12 @@
       return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
     }
     function heading(kicker, title, description, extra = "") {
-      const backButton = activeView === "inicio" ? "" : `<button class="btn subtle page-back" type="button" data-view="inicio" aria-label="Volver al portal principal">← Portal principal</button>`;
-      return `<div class="page-heading"><div>${backButton}<div class="eyebrow">${esc(kicker)}</div><h2>${esc(title)}</h2>${description ? `<p>${esc(description)}</p>` : ""}</div>${extra}</div>`;
+      const breadcrumb = activeView === "inicio" || routeNotFound
+        ? ""
+        : activeView === "pacienteDetalle"
+          ? `<nav class="breadcrumbs" aria-label="Migas de pan"><a href="/pacientes">Pacientes</a><span aria-hidden="true">›</span><span aria-current="page">${esc(title)}</span></nav>`
+          : `<nav class="breadcrumbs" aria-label="Migas de pan"><a href="/">Resumen</a><span aria-hidden="true">›</span><span aria-current="page">${esc(title)}</span></nav>`;
+      return `<div class="page-heading"><div>${breadcrumb}<div class="eyebrow">${esc(kicker)}</div><h2>${esc(title)}</h2>${description ? `<p>${esc(description)}</p>` : ""}</div>${extra}</div>`;
     }
     function empty(message) { return `<div class="empty">${esc(message)}</div>`; }
     function patientOptions(selected = "") {
@@ -410,19 +419,36 @@
         `<option value="${esc(p.id)}"${p.id === selected ? " selected" : ""}>${esc(p.name)}</option>`
       ).join("");
     }
-    function navTo(view) {
-      activeView = view;
-      const navView = view === "pacienteDetalle" ? "pacientes" : view;
-      document.querySelectorAll(".nav-button").forEach(button => button.classList.toggle("active", button.dataset.view === navView));
+    function renderCurrentRoute() {
+      const route = resolvePortalRoute(window.location.pathname);
+      if (route.legacyPath) history.replaceState(null, "", "/");
+      routeNotFound = route.notFound;
+      activeView = route.view;
+      if (route.view === "pacienteDetalle") selectedPatientId = route.patientId;
+      const navPath = route.view === "pacienteDetalle" ? "/pacientes"
+        : route.view ? portalPathForView(route.view) : "";
+      document.querySelectorAll("[data-route-link]").forEach(link => {
+        const isCurrentRoute = link.pathname === navPath;
+        link.classList.toggle("active", isCurrentRoute);
+        if (isCurrentRoute) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
       mobileNavOpen = false;
       document.querySelector(".sidebar").classList.remove("nav-open");
       document.getElementById("mobileNavToggle").setAttribute("aria-expanded", "false");
-      if (view === "conflictos") {
+      const revision = ++routeRevision;
+      if (routeNotFound) {
+        draw();
+        return;
+      }
+      if (activeView === "conflictos") {
         content.innerHTML = `<p class="muted">Cargando conflictos…</p>`;
         portalRepository.getConflicts(currentUser?.uid).then(operations => {
+          if (revision !== routeRevision) return;
           conflicts = operations;
           draw();
         }).catch(error => {
+          if (revision !== routeRevision) return;
           console.error("No se pudieron cargar los conflictos:", error);
           conflicts = [];
           draw();
@@ -431,6 +457,17 @@
         return;
       }
       draw();
+    }
+    function navigateToPath(path, replace = false) {
+      if (replace) history.replaceState(null, "", path);
+      else history.pushState(null, "", path);
+      renderCurrentRoute();
+    }
+    function navTo(view) {
+      navigateToPath(portalPathForView(view, view === "pacienteDetalle" ? selectedPatientId : ""));
+    }
+    function notFoundPage() {
+      return `${heading("Error 404", "Página no encontrada", "La dirección no corresponde a una vista del portal.", `<a class="btn solid" href="/">Ir al resumen</a>`)}`;
     }
     function draw() {
       const views = {
@@ -442,7 +479,7 @@
         ejercicios: exercisesPage,
         conflictos: conflictsPage
       };
-      const markup = (views[activeView] || dashboard)();
+      const markup = routeNotFound ? notFoundPage() : (views[activeView] || dashboard)();
       content.classList.toggle("print-summary", activeView === "pacienteDetalle");
       content.innerHTML = markup;
       if (activeView === "pacienteDetalle") {
@@ -565,13 +602,12 @@
         <div class="field"><label for="patientDislikes">Alimentos que no le gustan</label><textarea id="patientDislikes" name="dislikes"></textarea></div>
         <div class="field full"><label for="patientAllergies">Alergias o intolerancias</label><textarea id="patientAllergies" name="allergies"></textarea></div>
       </div><div class="form-actions"><button class="btn solid" type="submit">Guardar paciente</button></div></form></details>
-      <section class="card patient-list-card"><h3>Listado</h3>${filtered.length ? `<div class="table-wrap"><table><thead><tr><th>Paciente</th><th>Teléfono</th><th>Fecha de nacimiento</th><th>Correo</th></tr></thead><tbody>${filtered.map(p => `<tr class="patient-row" data-select-patient="${esc(p.id)}"><td><button class="text-button" aria-label="Abrir ficha de ${esc(p.name)}">${esc(p.name)}</button>${patientProfileIncomplete(p) ? `<span class="pill pending">Ficha incompleta</span>` : ""}</td><td>${esc(p.phone || "—")}</td><td>${esc(formatDate(p.birthDate))}</td><td>${esc(p.email || "—")}</td></tr>`).join("")}</tbody></table></div>` : empty("No se encontraron pacientes.")}</section>`;
+      <section class="card patient-list-card"><h3>Listado</h3>${filtered.length ? `<div class="table-wrap"><table><thead><tr><th>Paciente</th><th>Teléfono</th><th>Fecha de nacimiento</th><th>Correo</th></tr></thead><tbody>${filtered.map(p => `<tr class="patient-row"><td><a class="text-button" href="/pacientes/${encodeURIComponent(p.id)}" aria-label="Abrir ficha de ${esc(p.name)}">${esc(p.name)}</a>${patientProfileIncomplete(p) ? `<span class="pill pending">Ficha incompleta</span>` : ""}</td><td>${esc(p.phone || "—")}</td><td>${esc(formatDate(p.birthDate))}</td><td>${esc(p.email || "—")}</td></tr>`).join("")}</tbody></table></div>` : empty("No se encontraron pacientes.")}</section>`;
     }
     function patientDetailPage() {
       const patient = data.patients.find(item => item.id === selectedPatientId);
       if (!patient) {
-        activeView = "pacientes";
-        return patientsPage();
+        return `${heading("Fichas", "Paciente no encontrado", "No existe un paciente con este identificador.")}<div class="form-actions"><a class="btn solid" href="/pacientes">Volver a pacientes</a></div>`;
       }
       const patientAssignments = data.planAssignments.filter(item => item.patientId === patient.id);
       const currentAssignmentCount = patientAssignments.filter(item => item.status === "current").length;
@@ -598,7 +634,7 @@
           <div class="field"><label>Fecha de nacimiento *</label><input name="birthDate" type="date" value="${esc(patient.birthDate || "")}" required></div>
         </div><div class="form-actions"><button class="btn solid" type="submit">Completar ficha</button></div></form>
       </details>` : "";
-      return `<div class="detail-back no-print"><button class="btn subtle" type="button" data-back-patients>← Volver a pacientes</button></div>
+      return `<div class="detail-back no-print"><a class="btn subtle" href="/pacientes">← Volver a pacientes</a></div>
         ${heading("Ficha del paciente", patient.name, `${patient.email || "Sin correo"} · ${patient.phone || "Sin teléfono"} · Nacimiento: ${formatDate(patient.birthDate)}${patientProfileIncomplete(patient) ? " · Ficha incompleta" : ""}`, `<div class="toolbar no-print"><button class="btn solid" type="button" data-open-appointment-form>＋ Registrar cita</button><button class="btn danger" type="button" data-delete-patient="${esc(patient.id)}">Eliminar paciente</button></div>`)}
         ${profileCompletion}
         <details class="card patient-section" open><summary><h3>Ficha clínica</h3></summary><div class="grid two-col">${fields.map(([label, value]) => `<article class="item-card"><h4>${esc(label)}</h4><p>${esc(value || "Sin información registrada")}</p></article>`).join("")}</div></details>
@@ -1139,7 +1175,7 @@
           if (requestVersion !== authStateVersion) return;
           data = userData;
           todayLabel.textContent = today.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-          navTo("inicio");
+          renderCurrentRoute();
           try {
             await portalRepository.ensureProfile(user);
           } catch (profileError) {
@@ -1245,7 +1281,18 @@
       });
       patientSectionPrintState = null;
     });
+    window.addEventListener("popstate", renderCurrentRoute);
     document.addEventListener("click", async event => {
+      const link = event.target.closest("a[href]");
+      if (link && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey
+        && !event.altKey && !link.target && !link.hasAttribute("download")) {
+        const destination = new URL(link.href, window.location.href);
+        if (destination.origin === window.location.origin) {
+          event.preventDefault();
+          navigateToPath(`${destination.pathname}${destination.search}${destination.hash}`);
+          return;
+        }
+      }
       const seedDemoButton = event.target.closest("[data-seed-demo]");
       if (seedDemoButton) {
         if (!confirm("Se crearán 21 pacientes, 21 citas, 8 recetas y 6 actividades ficticias para esta cuenta. Esta carga solo se puede hacer una vez. ¿Continuar?")) return;
@@ -1546,7 +1593,6 @@
         }
         return;
       }
-      if (event.target.closest("[data-back-patients]")) { navTo("pacientes"); return; }
       const viewButton = event.target.closest("[data-view]");
       if (viewButton) {
         navTo(viewButton.dataset.view);
@@ -1603,8 +1649,6 @@
         }
         return;
       }
-      const selectButton = event.target.closest("[data-select-patient]");
-      if (selectButton) { selectedPatientId = selectButton.dataset.selectPatient; navTo("pacienteDetalle"); return; }
       const removeProgressPhotoButton = event.target.closest("[data-remove-progress-photo]");
       if (removeProgressPhotoButton) {
         const followup = data.followups.find(item => item.id === removeProgressPhotoButton.dataset.removeProgressPhoto);
@@ -1668,9 +1712,11 @@
       if (!deleteButton) return;
       if (!confirm("¿Quieres eliminar este registro? Esta acción no se puede deshacer.")) return;
       let deletionWarning = "";
+      let deletedSelectedPatient = false;
       try {
         if (deleteButton.dataset.deletePatient) {
           const id = deleteButton.dataset.deletePatient;
+          deletedSelectedPatient = selectedPatientId === id && activeView === "pacienteDetalle";
           const patient = data.patients.find(item => item.id === id);
           const relatedFollowups = data.followups.filter(item => item.patientId === id);
           const photoPaths = [...new Set([
@@ -1720,7 +1766,12 @@
             }
           }
         }
-        draw();
+        if (deletedSelectedPatient) {
+          selectedPatientId = "";
+          navTo("pacientes");
+        } else {
+          draw();
+        }
         flash(deletionWarning || "Registro eliminado.", Boolean(deletionWarning));
       } catch (error) {
         console.error("Error eliminando el registro:", error);

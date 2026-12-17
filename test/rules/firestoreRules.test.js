@@ -6,7 +6,16 @@ import {
   assertSucceeds,
   initializeTestEnvironment
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, runTransaction, setDoc } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  runTransaction,
+  setDoc,
+  where
+} from "firebase/firestore";
 
 const projectId = "demo-espacio-nutricionista";
 let testEnvironment;
@@ -55,6 +64,40 @@ test("owner cannot read or update another owner's record", async () => {
 test("unauthenticated users cannot read missing records", async () => {
   const database = testEnvironment.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(database, "patients", "missing-record")));
+});
+
+test("owner can load every portal collection with owner-scoped queries", async () => {
+  const ownerUid = "workspace-loader";
+  const collectionNames = [
+    "patients",
+    "appointments",
+    "planTemplates",
+    "planAssignments",
+    "recipes",
+    "exercises"
+  ];
+  await testEnvironment.withSecurityRulesDisabled(async context => {
+    const database = context.firestore();
+    await setDoc(doc(database, "users", ownerUid), { uid: ownerUid });
+    for (const [index, collectionName] of collectionNames.entries()) {
+      await setDoc(doc(database, collectionName, `owned-${index}`), { ownerUid });
+    }
+    await setDoc(doc(database, "planAssignments", "assignment-control"), {
+      ownerUid,
+      recordKind: "assignment-slot"
+    });
+  });
+
+  const database = testEnvironment.authenticatedContext(ownerUid).firestore();
+  const reads = await assertSucceeds(Promise.all([
+    ...collectionNames.map(collectionName => getDocs(query(
+      collection(database, collectionName),
+      where("ownerUid", "==", ownerUid)
+    ))),
+    getDoc(doc(database, "users", ownerUid))
+  ]));
+  assert.equal(reads[reads.length - 1].exists(), true);
+  assert.deepEqual(reads.slice(0, -1).map(snapshot => snapshot.size), [1, 1, 1, 2, 1, 1]);
 });
 
 test("owner can end the current assignment and clear its control slot atomically", async () => {

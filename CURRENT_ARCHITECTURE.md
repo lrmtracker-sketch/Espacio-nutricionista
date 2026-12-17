@@ -16,7 +16,7 @@ No existe una API propia, backend de aplicación, persistencia local, Service Wo
 - JavaScript ES Modules (`"type": "module"`).
 - HTML con JavaScript inline para el portal.
 - CSS embebido o incluido por las páginas.
-- Node.js 22 recomendado por README y `netlify.toml`.
+- Node.js 22 recomendado por README y la configuración de build de Cloudflare Pages.
 - Build estático a `dist/`.
 - Entradas Vite: `index.html`, `landing.html`, `portal.html`, `odonto.html`.
 
@@ -57,7 +57,7 @@ Archivos principales:
 ├── scripts/setSupabaseRoleClaim.js
 ├── firestore.rules
 ├── firebase.json
-├── netlify.toml
+├── public/_redirects
 ├── README.md
 └── .env.example
 ```
@@ -243,7 +243,7 @@ El README indica Cloudflare Pages:
 - output: `dist`;
 - variables `VITE_*` en Cloudflare Pages.
 
-`netlify.toml` también contiene configuración de Netlify. `firebase.json` solo apunta a `firestore.rules`. No existe `vercel.json` ni configuración de Vercel en el repositorio.
+Cloudflare Pages publica las reglas de `public/_redirects` junto con el build de Vite en `dist/`. `firebase.json` solo apunta a `firestore.rules`. No existe `vercel.json` ni configuración de Vercel en el repositorio.
 
 El despliegue es estático. No hay Workers, funciones servidor, endpoints API ni configuración de PWA.
 
